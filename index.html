@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>إدارة التدريب</title>
+
+  <!-- خط Cairo للعربية + Inter للأرقام -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Inter:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-title" content="إدارة التدريب" />
+  <meta name="robots" content="noindex" />
+  <script src="config.js"></script>
+
+  <style>
+    body {
+      font-family: 'Cairo', 'Inter', system-ui, sans-serif;
+      background-color: #f4f7fa;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* شريط تمرير أنيق */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #eef3f8;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #a9c9e3;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #00559c;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* خلفية خفيفة تشبه واتساب في المعاينة */
+    .wa-bg {
+      background-color: #efeae2;
+      background-image: radial-gradient(rgba(15, 118, 110, 0.08) 1px, transparent 0);
+      background-size: 18px 18px;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+    .pulse-dot {
+      animation: pulseDot 1.8s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-20 lg:pb-0">
+
+  <!-- شريط التنبيهات / الرسائل بدلاً من alert() -->
+  <div id="toastContainer" class="fixed top-4 left-4 right-4 sm:right-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- شاشة إدخال مفتاح الدخول -->
+  <div id="loginBox" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <form onsubmit="saveLogin(event)" class="bg-white rounded-2xl shadow-lg p-5 w-full max-w-sm space-y-4">
+      <img data-logo alt="جمعية رسالة - إدارة التدريب" class="w-48 mx-auto" />
+      <div>
+        <h3 class="font-bold text-slate-900 text-base">مفتاح الدخول</h3>
+        <p class="text-xs text-slate-500">اكتب المفتاح بتاعك. لو مش معاك، اطلبه من الإدارة.</p>
+      </div>
+      <input id="keyInput" type="password" autocomplete="current-password" aria-label="مفتاح الدخول" dir="ltr" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-emerald-500" />
+      <p id="loginError" class="hidden text-xs font-bold text-amber-800"></p>
+      <button class="w-full px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm cursor-pointer">دخول</button>
+    </form>
+  </div>
+
+  <!-- الإشعارات والتطبيق والأجهزة -->
+  <div id="appBox" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-4" onclick="if (event.target === this) closeApp()">
+    <div role="dialog" aria-label="الإشعارات والتطبيق" class="bg-white rounded-t-2xl sm:rounded-2xl shadow-lg w-full max-w-md max-h-[88dvh] overflow-y-auto">
+      <div class="flex items-center justify-between p-4 border-b border-slate-100"><h3 class="font-bold text-slate-900 text-base">الإشعارات والتطبيق</h3><button type="button" onclick="closeApp()" aria-label="إغلاق" class="w-10 h-10 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">✕</button></div>
+      <div class="p-4 space-y-5">
+        <section class="space-y-3">
+          <p id="pushNote" class="text-sm text-slate-700 leading-relaxed"></p>
+          <div id="pushOn" class="hidden space-y-3">
+            <label class="block text-xs font-bold text-slate-600 space-y-1.5">يوصلك إشعار بـ<select id="pushMode" onchange="changeMode()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-base sm:text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500"><option>كل الرسايل</option><option>الاستفسارات بس</option></select></label>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <button id="pushBtn" type="button" onclick="togglePush(this)" class="hidden px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50"></button>
+            <button id="installBtn" type="button" onclick="installApp()" class="hidden px-5 py-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-sm cursor-pointer">تثبيت على الشاشة الرئيسية</button>
+          </div>
+        </section>
+        <section id="devicesBox" class="hidden border-t border-slate-100 pt-4"><h4 class="font-bold text-slate-900 text-sm mb-1">أجهزة الإرسال</h4><div id="devicesList" class="divide-y divide-slate-100"></div></section>
+        <section class="border-t border-slate-100 pt-4 flex items-center justify-between gap-3 text-sm"><span id="whoami" class="font-semibold text-slate-700 min-w-0 truncate"></span><button type="button" onclick="closeApp(); openLogin()" class="shrink-0 py-2 text-xs font-bold text-teal-700 hover:underline cursor-pointer">تغيير المفتاح</button></section>
+      </div>
+    </div>
+  </div>
+
+  <!-- الهيكل العام: قائمة جانبية على اللابتوب + محتوى رئيسي -->
+  <div class="flex flex-1 min-h-screen">
+
+    <!-- القائمة الجانبية (Desktop / Laptop) -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-72 bg-white border-l border-emerald-100 sticky top-0 h-screen z-30 shadow-sm">
+      <!-- شعار الجمعية -->
+      <div class="px-5 pt-5 pb-4 border-b border-emerald-50 text-center">
+        <img data-logo alt="جمعية رسالة - إدارة التدريب" class="w-44 mx-auto" />
+        <h1 class="mt-2 text-xs text-slate-600 font-bold">متابعة الفرق</h1>
+      </div>
+
+      <!-- حالة الربط -->
+      <div class="px-4 pt-4">
+        <div class="rounded-2xl bg-emerald-50/80 border border-emerald-200/80 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="sidebarStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+              <span id="sidebarStatusText" class="text-xs font-bold text-emerald-800">جاري الاتصال...</span>
+            </div>
+            <button onclick="openLogin()" class="text-[11px] font-semibold text-teal-700 hover:underline">
+              تغيير المفتاح
+            </button>
+          </div>
+          <p id="sidebarStatusNote" class="text-[11px] text-slate-600 mt-1.5">—</p>
+        </div>
+      </div>
+
+      <!-- عناصر التنقل -->
+      <nav class="flex-1 p-4 space-y-1.5" aria-label="التنقل الرئيسي">
+        <button data-tab="broadcast" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
+          </svg>
+          <span>الرسايل</span>
+          <span id="unreadDesktop" class="hidden mr-auto text-[11px] px-2 py-0.5 rounded-full bg-green-600 text-white tabular-nums">0</span>
+        </button>
+
+        <button data-tab="live" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          </svg>
+          <span>الاستفسارات</span>
+          <span id="pendingBadgeDesktop" class="mr-auto text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 tabular-nums">0</span>
+        </button>
+
+        <button data-tab="reports" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>التقارير والسرعة</span>
+        </button>
+
+        <button data-tab="leaderboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+          </svg>
+          <span>الأداء</span>
+        </button>
+
+        <button data-tab="rasd" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+          <span>تقارير الفرق - رصد</span>
+          <span id="rasdDesktop" class="hidden mr-auto text-[11px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 tabular-nums"></span>
+        </button>
+
+        <button data-tab="files" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
+          <span>الملفات</span>
+        </button>
+      </nav>
+
+      <!-- تذييل القائمة الجانبية -->
+      <div class="p-4 border-t border-emerald-50 text-xs text-slate-500 space-y-1">
+        <div class="flex items-center justify-between">
+          <span>الفرق المفعلة</span>
+          <span id="linkedGroupsCount" class="font-bold text-slate-700 tabular-nums">—</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>المصدر</span>
+          <span class="font-semibold text-emerald-700">Google Sheets</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- المحتوى الرئيسي -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- الهيدر العلوي (موبايل ولابتوب) -->
+      <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-emerald-100 px-4 sm:px-6 py-3.5">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <img data-mark alt="جمعية رسالة" class="lg:hidden w-10 h-10 object-contain shrink-0" />
+            <div class="min-w-0">
+              <h2 id="pageTitle" class="text-base sm:text-xl font-extrabold text-slate-900 truncate">رسايل الفرق</h2>
+              <p id="pageSubtitle" class="text-xs text-slate-500 hidden sm:block">ابعت لفريق أو أكتر، وتابع شات كل فريق من هنا</p>
+            </div>
+          </div>
+
+          <!-- شارة حالة الاتصال + زر التحديث -->
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              onclick="refreshData(true)"
+              class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100 transition cursor-pointer"
+              title="تحديث البيانات من الشيت الآن"
+            >
+              <span class="w-2 h-2 rounded-full bg-teal-600"></span>
+              تحديث الآن
+            </button>
+
+            <button id="appBtn" type="button" onclick="openApp()" aria-label="الإشعارات والتطبيق" class="relative w-10 h-10 shrink-0 inline-flex items-center justify-center rounded-xl bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0" /></svg>
+              <span id="appDot" class="hidden absolute top-1.5 left-1.5 w-2 h-2 rounded-full bg-amber-500"></span>
+            </button>
+            <button
+              id="headerStatusBadge"
+              onclick="refreshData(true)"
+              class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
+            >
+              <span id="headerStatusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+              <span id="headerStatusText">جاري الاتصال...</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- منطقة التبويبات -->
+      <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+        <!-- ==================== 1. تبويب الإرسال الجماعي ==================== -->
+        <section id="tab-broadcast" class="tab-panel space-y-5">
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+
+            <!-- عمود تكوين الرسالة واختيار الجروبات -->
+            <div class="xl:col-span-7 space-y-5">
+              <!-- صندوق الرسالة -->
+              <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-4 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                    <span class="w-2 h-5 rounded-full bg-emerald-600"></span>
+                    نص الرسالة الجماعية
+                  </h3>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="applyTemplate('committees')" class="text-xs px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold transition cursor-pointer">
+                      مسابقة اللجان
+                    </button>
+                    <button type="button" onclick="applyTemplate('familyDay')" class="text-xs px-2.5 py-1 rounded-lg bg-teal-50 text-teal-700 hover:bg-teal-100 font-semibold transition cursor-pointer">
+                      اليوم العائلي
+                    </button>
+                    <button type="button" onclick="applyTemplate('sheet')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold transition cursor-pointer">
+                      تحديث الشيت
+                    </button>
+                    <button type="button" onclick="applyTemplate('party')" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold transition cursor-pointer">
+                      الحفلة السنوية
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <textarea
+                    id="broadcastMessage"
+                    rows="5"
+                    oninput="updatePreview()"
+                    placeholder="اكتب الإعلان أو الرسالة..."
+                    class="w-full rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none p-3.5 text-sm leading-relaxed text-slate-800 transition"
+                  ></textarea>
+                  <div class="flex items-center justify-between text-xs text-slate-500 mt-2">
+                    <span>بتتبعت من رقم الإدارة. رسالة المسؤول بيتكتب اسمه في آخرها</span>
+                    <span id="charCount" class="tabular-nums font-semibold">0 حرف</span>
+                  </div>
+                </div>
+
+                <!-- شريط التأخير الزمني -->
+                <div class="rounded-xl bg-emerald-50/60 border border-emerald-100 p-4 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <label for="delaySlider" class="text-sm font-bold text-slate-800">
+                      الفاصل الزمني بين كل جروب (أمان الرقم)
+                    </label>
+                    <span class="px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-800 font-extrabold text-xs tabular-nums">
+                      <span id="delayValue">15</span> ثانية
+                    </span>
+                  </div>
+                  <input
+                    id="delaySlider"
+                    type="range"
+                    min="10"
+                    max="30"
+                    step="1"
+                    value="15"
+                    oninput="updateDelayLabel()"
+                    class="w-full accent-emerald-600 cursor-pointer"
+                  />
+                  <div class="flex justify-between text-[11px] text-slate-500 tabular-nums">
+                    <span>10 ثواني (سريع)</span>
+                    <span>20 ثانية (متوازن)</span>
+                    <span>30 ثانية (الأكثر أماناً)</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- اختيار الجروبات -->
+              <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-4 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 class="font-bold text-slate-900 text-base">اختيار الفرق</h3>
+                    <p class="text-xs text-slate-500">التحديد بيطبق على الفرق المعروضة بعد الفلتر</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button id="syncBtn" type="button" onclick="syncGroups()" class="text-xs font-bold text-teal-700 hover:underline cursor-pointer disabled:opacity-50">مزامنة من واتساب</button>
+                    <span class="text-slate-300">|</span>
+                    <button type="button" onclick="selectAllGroups(true)" class="text-xs font-bold text-emerald-700 hover:underline cursor-pointer">تحديد الكل</button>
+                    <span class="text-slate-300">|</span>
+                    <button type="button" onclick="selectAllGroups(false)" class="text-xs font-bold text-slate-500 hover:underline cursor-pointer">إلغاء الكل</button>
+                  </div>
+                </div>
+
+                <select id="yearFilter" aria-label="السنة" onchange="renderGroupsCheckboxes()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500"></select>
+                <div id="groupsCheckboxList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+              </div>
+
+              <!-- زر الإرسال وحالة التقدم -->
+              <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-4 sm:p-5 space-y-4">
+                <div class="inline-flex rounded-xl bg-slate-100 p-1">
+                  <button type="button" onclick="setSendMode(false)" data-later="" class="mode-btn">ابعت دلوقتي</button>
+                  <button type="button" onclick="setSendMode(true)" data-later="1" class="mode-btn">جدولة لميعاد</button>
+                </div>
+                <div id="scheduleBox" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label class="text-xs font-bold text-slate-600 space-y-1.5">التكرار
+                    <select id="schRepeat" onchange="renderWhen()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-base sm:text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500"><option>مرة واحدة</option><option>كل أسبوع</option><option>كل شهر</option></select></label>
+                  <label class="text-xs font-bold text-slate-600 space-y-1.5">اليوم
+                    <input id="schDate" type="date" onchange="disarmSend()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-base sm:text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500" />
+                    <select id="schWeek" onchange="disarmSend()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-base sm:text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500"></select>
+                    <select id="schMonth" onchange="disarmSend()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-base sm:text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500"></select></label>
+                  <label class="text-xs font-bold text-slate-600 space-y-1.5">الساعة (بتوقيت القاهرة)
+                    <input id="schTime" type="time" value="18:00" onchange="disarmSend()" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-base sm:text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500" /></label>
+                  <p class="sm:col-span-3 text-xs text-slate-500">لازم الجهاز يكون شغال وقت الميعاد. لو اتأخر أكتر من <span id="schValid">120</span> دقيقة، الرسالة مش هتتبعت وهتلاقي ملاحظة هنا.</p>
+                </div>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="text-xs text-slate-600 space-y-0.5">
+                    <div>الفرق المحددة: <strong id="selectedGroupsCount" class="text-emerald-700 tabular-nums">0</strong></div>
+                    <div>الوقت التقديري للإرسال: <strong id="estimatedTime" class="text-slate-800 tabular-nums">0 ثانية</strong></div>
+                  </div>
+                  <button
+                    id="sendBroadcastBtn"
+                    type="button"
+                    onclick="startBroadcast()"
+                    class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-l from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm shadow-md shadow-emerald-200 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+                    </svg>
+                    <span id="sendBtnText">إرسال جماعي الآن</span>
+                  </button>
+                </div>
+
+                <!-- شريط التقدم وسجل الإرسال -->
+                <div id="broadcastProgressBox" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+                  <div class="flex items-center justify-between text-xs font-bold">
+                    <span id="progressStatusText" class="text-emerald-800">جاري التحضير...</span>
+                    <span id="progressPercent" class="text-slate-700 tabular-nums">0%</span>
+                  </div>
+                  <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div id="progressBar" class="h-full bg-gradient-to-l from-emerald-500 to-teal-600 transition-all duration-300" style="width: 0%"></div>
+                  </div>
+                  <button id="cancelBtn" type="button" onclick="cancelBroadcast()" class="hidden text-xs font-bold text-amber-800 hover:underline cursor-pointer">إلغاء اللي لسه ما اتبعتش</button>
+                  <div id="broadcastLog" class="max-h-36 overflow-y-auto text-xs space-y-1.5 font-medium text-slate-700"></div>
+                </div>
+              </div>
+
+              <!-- الرسايل المجدولة -->
+              <div id="plansCard" class="hidden bg-white rounded-2xl border border-emerald-100 shadow-sm p-4 sm:p-5">
+                <h3 class="font-bold text-slate-900 text-base">الرسايل المجدولة</h3>
+                <div id="plansList" class="divide-y divide-slate-100"></div>
+              </div>
+            </div>
+
+            <!-- الشات: فلتر بالفريق، ومعاينة الرسالة الجماعية -->
+            <div class="xl:col-span-5">
+              <div id="chatCard" class="bg-white rounded-2xl border border-emerald-100 shadow-sm overflow-hidden xl:sticky xl:top-20 flex flex-col">
+                <div class="bg-green-800 text-white p-3 flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-full bg-white flex items-center justify-center overflow-hidden shrink-0"><img data-mark alt="" class="w-7 h-7 object-contain" /></div>
+                  <select id="chatTeam" aria-label="اختار الفريق" onchange="openChat(this.value)" class="flex-1 min-w-0 rounded-lg bg-green-900 text-white text-base sm:text-sm font-bold px-3 py-2.5 outline-none cursor-pointer"></select>
+                </div>
+                <div id="chatUnread" class="hidden px-3 py-2 bg-green-50 border-b border-green-100 flex gap-2 overflow-x-auto"></div>
+                <div id="chatBody" class="wa-bg p-3 sm:p-4 h-[380px] xl:h-[460px] overflow-y-auto flex flex-col gap-2"></div>
+                <form id="chatForm" onsubmit="sendReply(event)" class="hidden border-t border-slate-200 p-3 space-y-2">
+                  <div id="chatQuote" class="hidden items-center justify-between gap-2 rounded-lg bg-slate-100 border-r-4 border-green-700 px-3 py-2 text-xs text-slate-600">
+                    <span id="chatQuoteText" class="truncate"></span>
+                    <button type="button" onclick="setQuote(null)" class="font-bold px-2 py-1 cursor-pointer" aria-label="إلغاء الاقتباس">✕</button>
+                  </div>
+                  <div class="flex items-end gap-2">
+                    <textarea id="chatInput" rows="1" maxlength="4000" placeholder="اكتب رد للفريق..." aria-label="الرد" class="flex-1 min-w-0 rounded-xl border border-slate-200 px-3.5 py-2.5 text-base sm:text-sm outline-none focus:border-green-700"></textarea>
+                    <button id="chatSend" class="px-5 py-2.5 rounded-xl bg-green-800 hover:bg-green-900 text-white text-sm font-bold cursor-pointer disabled:opacity-50">إرسال</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ==================== 2. تبويب المتابعة الحية ==================== -->
+        <section id="tab-live" class="tab-panel hidden space-y-5">
+          <!-- شريط الفلاتر -->
+          <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="liveGroupFilter" onchange="renderLiveFeed()" class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500">
+                <option value="all">كل الفرق</option>
+              </select>
+
+              <div class="inline-flex rounded-xl bg-slate-100 p-1">
+                <button onclick="setLiveStatusFilter('all')" data-status="all" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">الكل</button>
+                <button onclick="setLiveStatusFilter('missed')" data-status="missed" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">ما اتردش</button>
+                <button onclick="setLiveStatusFilter('answered')" data-status="answered" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">تم الرد</button>
+                <button onclick="setLiveStatusFilter('pending')" data-status="pending" class="status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer">بانتظار رد</button>
+              </div>
+            </div>
+
+            <button
+              onclick="refreshData(true)"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer"
+            >
+              <span id="refreshBtnText">تحديث الآن</span>
+            </button>
+          </div>
+
+          <!-- قائمة الردود -->
+          <div id="liveFeedList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- ==================== 3. تبويب التقارير وسرعة الاستجابة ==================== -->
+        <section id="tab-reports" class="tab-panel hidden space-y-5">
+          <!-- بطاقات KPI -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-5">
+              <div class="text-xs font-bold text-slate-500">متوسط سرعة الرد</div>
+              <div id="kpiAvgTime" class="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1.5 tabular-nums">—</div>
+              <div id="kpiTrend" class="text-xs text-emerald-600 mt-1 font-semibold">—</div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-5">
+              <div class="text-xs font-bold text-slate-500">استفسارات اترد عليها</div>
+              <div id="kpiReplyRate" class="text-2xl sm:text-3xl font-extrabold text-teal-700 mt-1.5 tabular-nums">—</div>
+              <div class="text-xs text-slate-500 mt-1"><span id="kpiRateNote">—</span></div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-5">
+              <div class="text-xs font-bold text-slate-500">مستنية رد دلوقتي</div>
+              <div id="kpiActiveCount" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1.5 tabular-nums">—</div>
+              <div id="kpiActiveNote" class="text-xs text-slate-500 mt-1">—</div>
+            </div>
+          </div>
+
+          <!-- أدوات البحث والتصدير -->
+          <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="relative flex-1 max-w-md">
+                <input
+                  id="reportSearchInput"
+                  type="text"
+                  oninput="renderReportsTable()"
+                  placeholder="ابحث بالفريق أو المسؤول..."
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50 pr-10 pl-4 py-2.5 text-sm outline-none focus:border-emerald-500 focus:bg-white transition"
+                />
+                <svg class="w-4 h-4 text-slate-400 absolute right-3.5 top-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+
+              <button
+                onclick="exportReportsCSV()"
+                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                <span>تصدير تقرير CSV</span>
+              </button>
+            </div>
+
+            <!-- جدول التقارير -->
+            <div class="overflow-x-auto">
+              <table class="w-full text-right border-collapse min-w-[480px]">
+                <thead>
+                  <tr class="border-b border-slate-200 text-xs text-slate-500 font-bold">
+                    <th class="py-3 px-3">الفريق</th>
+                    <th class="py-3 px-3">الوقت</th>
+                    <th class="py-3 px-3">سرعة الرد</th>
+                    <th class="py-3 px-3">رد من</th>
+                    <th class="py-3 px-3">الحالة</th>
+                  </tr>
+                </thead>
+                <tbody id="reportsTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+              <p id="reportsNote" class="text-xs text-slate-500 pt-3"></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 4. تبويب لوحة المتصدرين ==================== -->
+        <section id="tab-leaderboard" class="tab-panel hidden space-y-5">
+          <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-4 sm:p-6 space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-bold text-slate-900 text-lg">ترتيب الالتزام بالرد</h3>
+                <p class="text-xs text-slate-500">الفريق بيتحسب برد مسؤول واحد، والتقييم الفردي بردود كل مسؤول. الترتيب بالالتزام ثم السرعة</p>
+              </div>
+              <div class="inline-flex rounded-xl bg-slate-100 p-1">
+                <button onclick="setBoard('people')" data-board="people" class="board-btn">المسؤولين</button>
+                <button onclick="setBoard('teams')" data-board="teams" class="board-btn">الفرق</button>
+              </div>
+            </div>
+
+            <div id="leaderboardList" class="space-y-3.5"></div>
+          </div>
+        </section>
+
+        <!-- ==================== تقارير الفرق - رصد: صفحة رصد نفسها، من غير أي تعديل فيها ==================== -->
+        <section id="tab-rasd" class="tab-panel hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="inline-flex rounded-xl bg-white border border-emerald-100 p-1">
+              <button type="button" id="rasdSendBtn" onclick="openRasd('send')" data-rasd="send" class="rasd-btn">الإرسال للفرق <span id="rasdBadge" class="hidden px-1.5 rounded-full bg-amber-500 text-white tabular-nums"></span></button>
+              <button type="button" onclick="openRasd('')" data-rasd="" class="rasd-btn">توليد تقرير</button>
+              <button type="button" onclick="openRasd('dashboard')" data-rasd="dashboard" class="rasd-btn">الداشبورد</button>
+            </div>
+            <a id="rasdLink" target="_blank" rel="noopener" class="text-xs font-bold text-emerald-700 hover:underline py-2 hidden">افتح في صفحة كاملة</a>
+          </div>
+          <div id="rasdSend" class="hidden space-y-5">
+            <details id="rasdPlanBox" class="bg-white rounded-2xl border border-emerald-100 shadow-sm">
+              <summary class="p-4 sm:p-5 cursor-pointer"><span class="font-bold text-slate-900 text-base">الجدولة الشهرية</span><span id="rasdPlanNote" class="block text-xs text-slate-600 mt-1"></span></summary>
+              <div class="px-4 pb-4 sm:px-5 sm:pb-5 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label class="text-xs font-bold text-slate-600 space-y-1.5">يوم التوليد من كل شهر<select id="rpDay" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-base sm:text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500"></select></label>
+                  <label class="text-xs font-bold text-slate-600 space-y-1.5">الساعة (بتوقيت القاهرة)<input id="rpTime" type="time" value="11:00" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-base sm:text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500" /></label>
+                  <label class="text-xs font-bold text-slate-600 space-y-1.5">تقرير شهر<select id="rpWhich" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-base sm:text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500"><option value="السابق">الشهر اللي فات</option><option value="الحالي">نفس الشهر</option></select></label>
+                </div>
+                <label class="flex items-start gap-2 text-sm font-semibold text-slate-700"><input id="rpThird" type="checkbox" class="mt-1 w-4 h-4 accent-emerald-600" /><span>تقرير الثلث كمان<span class="block text-xs font-normal text-slate-500">بيتولد مع تقارير أبريل وأغسطس وديسمبر</span></span></label>
+                <label class="block text-xs font-bold text-slate-600 space-y-1.5">الرسالة اللي مع التقرير
+                  <textarea id="rpText" rows="3" maxlength="900" class="w-full rounded-xl border border-slate-200 p-3 text-base sm:text-sm font-normal leading-relaxed text-slate-800 outline-none focus:border-emerald-500"></textarea>
+                  <span class="block font-normal text-slate-500">{الفريق} و{الشهر} بيتبدلوا لوحدهم</span></label>
+                <div>
+                  <label class="flex items-center gap-2 text-sm font-semibold text-slate-700 py-1"><input id="rpAll" type="checkbox" checked onchange="renderRasdTeams()" class="w-4 h-4 accent-emerald-600" /> كل الفرق المفعلة، واللي هتتفعل بعدين</label>
+                  <div id="rpTeams" class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 max-h-64 overflow-y-auto"></div>
+                </div>
+                <div class="flex flex-wrap items-center gap-4">
+                  <button id="rpSave" type="button" onclick="saveRasdPlan(this)" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50">حفظ الجدولة</button>
+                  <button id="rpStop" type="button" onclick="stopPlan(this, 'رصد')" class="hidden py-2 text-xs font-bold text-amber-800 hover:underline cursor-pointer">إيقاف الجدولة</button>
+                </div>
+              </div>
+            </details>
+
+            <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-4 sm:p-5 space-y-4">
+              <div class="flex flex-wrap items-end justify-between gap-3">
+                <label class="text-xs font-bold text-slate-600 space-y-1.5">تقارير<select id="rMonth" onchange="renderReports()" class="block rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-base sm:text-sm font-semibold text-slate-700 outline-none focus:border-emerald-500" ></select></label>
+                <button type="button" onclick="runRasd(this)" class="px-4 py-2.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-xs font-bold cursor-pointer disabled:opacity-50">ولّد التقارير دي دلوقتي</button>
+              </div>
+              <div id="rOther"></div>
+              <div id="rApprove" class="hidden flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 border border-amber-200 p-3">
+                <span id="rApproveNote" class="text-sm font-bold text-amber-900"></span>
+                <button id="rApproveAll" type="button" onclick="approveAll(this)" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"></button>
+              </div>
+              <div id="rList" class="divide-y divide-slate-100"></div>
+            </div>
+
+            <details id="rMapBox" class="bg-white rounded-2xl border border-emerald-100 shadow-sm">
+              <summary class="p-4 sm:p-5 cursor-pointer"><span class="font-bold text-slate-900 text-base">ربط الفرق بأسمائها في رصد</span><span id="rMapNote" class="block text-xs text-slate-600 mt-1"></span></summary>
+              <div class="px-4 pb-4 sm:px-5 sm:pb-5"><div id="rMap" class="divide-y divide-slate-100"></div>
+              <button type="button" onclick="reloadNames(this)" class="mt-2 py-2 text-xs font-bold text-teal-700 hover:underline cursor-pointer disabled:opacity-50">تحديث الأسماء من رصد</button></div>
+            </details>
+          </div>
+          <div id="rasdBox" class="bg-white rounded-2xl border border-emerald-100 shadow-sm overflow-hidden h-[calc(100dvh-230px)] min-h-[480px]"></div>
+        </section>
+
+        <!-- ==================== 5. تبويب الملفات ==================== -->
+        <section id="tab-files" class="tab-panel hidden space-y-5">
+          <details id="uploadBox" class="bg-white rounded-2xl border border-emerald-100 shadow-sm">
+            <summary class="p-4 sm:p-5 font-bold text-emerald-700 text-sm cursor-pointer">+ إضافة ملف أو لينك</summary>
+            <form id="fileForm" onsubmit="uploadFile(event)" class="px-4 pb-4 sm:px-5 sm:pb-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label class="text-xs font-bold text-slate-600 space-y-1.5">العنوان
+                <input id="fileTitle" required maxlength="150" placeholder="مثال: محضر اجتماع مسؤولي التدريب" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base sm:text-sm outline-none focus:border-emerald-500 focus:bg-white transition" /></label>
+              <div class="grid grid-cols-2 gap-3">
+                <label class="text-xs font-bold text-slate-600 space-y-1.5">النوع
+                  <select id="fileKind" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base sm:text-sm outline-none focus:border-emerald-500 focus:bg-white transition"><option>محاضر اجتماعات</option><option>أدلة (Manual)</option><option>مستندات</option></select></label>
+                <label class="text-xs font-bold text-slate-600 space-y-1.5">التاريخ
+                  <input id="fileDate" type="date" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base sm:text-sm outline-none focus:border-emerald-500 focus:bg-white transition" /></label>
+              </div>
+              <label class="text-xs font-bold text-slate-600 space-y-1.5">الملف (حتى 15 ميجا)
+                <input id="fileInput" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.png,.jpg,.jpeg,.webp,.html" class="w-full text-sm py-1.5 file:ml-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:text-emerald-700 file:font-bold file:px-3 file:py-2" /></label>
+              <label class="text-xs font-bold text-slate-600 space-y-1.5">أو لينك (Google Docs مثلاً)
+                <input id="fileLink" type="url" dir="ltr" placeholder="https://" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base sm:text-sm outline-none focus:border-emerald-500 focus:bg-white transition" /></label>
+              <label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input id="filePrivate" type="checkbox" class="w-4 h-4 accent-emerald-600" /> يظهر للإدارة فقط</label>
+              <button id="fileSave" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50">حفظ</button>
+            </form>
+          </details>
+
+          <div class="bg-white rounded-2xl border border-emerald-100 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+              <input id="fileSearch" type="text" oninput="renderFiles()" placeholder="ابحث في الملفات..." class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base sm:text-sm outline-none focus:border-emerald-500 focus:bg-white transition sm:max-w-xs" />
+              <div id="fileKinds" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div id="filesList" class="divide-y divide-slate-100"></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- شريط تنقل سفلي للموبايل والتابلت -->
+  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-emerald-100 px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-lg" aria-label="تنقل الموبايل">
+    <div class="grid grid-cols-6 gap-0.5">
+      <button data-tab="broadcast" class="mobile-nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
+        </svg>
+        <span>الرسايل</span>
+        <span id="unreadMobile" class="hidden absolute top-0.5 left-3 min-w-[16px] h-4 px-1 rounded-full bg-green-600 text-white text-[10px] flex items-center justify-center tabular-nums">0</span>
+      </button>
+
+      <button data-tab="live" class="mobile-nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+        </svg>
+        <span>الاستفسارات</span>
+        <span id="pendingBadgeMobile" class="absolute top-0.5 left-3 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] flex items-center justify-center tabular-nums">0</span>
+      </button>
+
+      <button data-tab="reports" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <span>التقارير</span>
+      </button>
+
+      <button data-tab="leaderboard" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+        </svg>
+        <span>الأداء</span>
+      </button>
+
+      <button data-tab="rasd" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
+        <span>رصد</span>
+        <span id="rasdMobile" class="hidden absolute top-0.5 left-3 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] flex items-center justify-center tabular-nums"></span>
+      </button>
+      <button data-tab="files" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
+        <span>الملفات</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    // ==================== الربط مع الشيت (Apps Script) ====================
+    const ON_GOOGLE = typeof google !== 'undefined' && !!google.script;
+    const POLL_IDLE = 30000, POLL_SENDING = 7000;
+
+    let GROUPS = [];
+    let state = null;            // آخر بيانات وصلت من الشيت
+    let boardView = 'people';
+    let accessKey = store('trainingKey') || '';
+    let isGatewayConnected = false, isBroadcasting = false, confirmArmed = false, watching = null;
+    let liveStatusFilter = 'all';
+    let selectedGroupIds = new Set();
+    let pollTimer = null, loading = null;
+
+    function store(k, v) {
+      try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; }
+    }
+    // أسماء ورسائل واتساب بيكتبها الناس، فلازم تتنضف قبل العرض
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const timeFmt = new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', numberingSystem: 'latn' });
+    const dayFmt = new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'numeric', numberingSystem: 'latn' });
+    const showTime = ms => !ms ? '—' : (dayFmt.format(ms) === dayFmt.format(Date.now()) ? '' : dayFmt.format(ms) + ' ') + timeFmt.format(ms);
+    const showMins = m => m === null || m === undefined ? '—' : m < 1 ? 'أقل من دقيقة' : m < 60 ? `${m} دقيقة` : `${Math.round(m / 6) / 10} ساعة`;
+
+    function api(path, body) {
+      const offline = () => new Error('تعذر الوصول إلى جوجل. راجع الإنترنت وحاول تاني.');
+      const sent = ON_GOOGLE ? new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(() => no(offline())).rpc(path, accessKey, body || null))
+        // من غير كوكيز، فوجود أكتر من حساب جوجل على المتصفح مش بيأثر
+        : !/^https:\/\/script\.google\.com\/.+\/exec$/.test(window.TRAINING_API || '') && !/^http:\/\/localhost/.test(window.TRAINING_API || '') ? Promise.reject(new Error('لينك النظام مش مكتوب صح في ملف config.js.'))
+        : fetch(window.TRAINING_API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ rpc: [path, accessKey, body || null] }), signal: AbortSignal.timeout(path === 'upload' ? 180000 : 60000) }).then(r => r.json()).catch(() => { throw offline(); });
+      return sent.then(d => {
+        if (d && d.auth) openLogin(d.error);
+        if (!d || !d.ok) throw new Error((d && d.error) || 'تعذر تنفيذ الطلب. حاول تاني.');
+        return d;
+      });
+    }
+
+    function openLogin(error) {
+      document.getElementById('loginBox').classList.remove('hidden');
+      const el = document.getElementById('loginError');
+      el.textContent = error || ''; el.classList.toggle('hidden', !error);
+      document.getElementById('keyInput').focus();
+    }
+    async function saveLogin(e) {
+      e.preventDefault();
+      accessKey = document.getElementById('keyInput').value.trim();
+      if (!accessKey) return;
+      document.getElementById('loginBox').classList.add('hidden');
+      if (await refreshData()) { if (pushSub) savePush().catch(() => {}); store('trainingKey', accessKey); document.getElementById('keyInput').value = ''; }
+    }
+
+    async function refreshData(manual) {
+      if (!accessKey) { openLogin(); return false; }
+      // لو فيه قراءة شغالة نستناها ونقرأ من جديد عشان ما نعرضش بيانات قديمة
+      while (loading) await loading;
+      clearTimeout(pollTimer);
+      let ok = false, release;
+      loading = new Promise(r => release = r);
+      try {
+        applyData(await api('data')); ok = true;
+        if (manual) showToast('تم تحديث البيانات.', 'success');
+      } catch (err) {
+        setConnection(false, 'تعذر الاتصال', err.message);
+        if (manual || !state) showToast(err.message, 'warning');
+      }
+      loading = null; release();
+      schedulePoll();
+      return ok;
+    }
+    function schedulePoll() {
+      clearTimeout(pollTimer);
+      if (accessKey && !document.hidden) pollTimer = setTimeout(refreshData, isBroadcasting ? POLL_SENDING : POLL_IDLE);
+    }
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshData(); else clearTimeout(pollTimer); });
+
+    let first = false;
+    function applyData(d) {
+      state = d;
+      state.live = d.history;
+      const groupsChanged = JSON.stringify(GROUPS) !== JSON.stringify(d.groups);
+      GROUPS = d.groups;
+      if (groupsChanged) {
+        const ids = new Set(GROUPS.map(g => g.id));
+        selectedGroupIds = new Set([...selectedGroupIds].filter(id => ids.has(id)));
+        renderGroupsCheckboxes(); updatePreview();
+      }
+      document.getElementById('linkedGroupsCount').textContent = `${GROUPS.length} فريق`;
+      const dev = d.device;
+      setConnection(dev.connected, dev.connected ? 'الجهاز متصل' : !dev.at ? 'الجهاز لسه ما اتربطش' : !dev.online || dev.status === 'closed' ? 'الجهاز مقفول' : dev.status === 'qr' ? 'محتاج مسح QR' : 'واتساب بيتصل...',
+        dev.connected ? `آخر تحديث ${timeFmt.format(Date.now())}` : dev.at ? `آخر اتصال ${showTime(dev.at)}` : 'شغّل البرنامج على الجهاز');
+      document.getElementById('syncBtn').classList.toggle('hidden', d.user.role !== 'إدارة');
+      renderProgress(d.campaign);
+      renderApp();
+      if (!first) { first = true; if (pushSub) savePush().catch(() => {}); setTimeout(followLink, 0); }
+      renderPlans();
+      ['rasdMobile', 'rasdDesktop', 'rasdBadge'].forEach(id => { el(id).textContent = d.reports; el(id).classList.toggle('hidden', !d.reports); });
+      el('rasdSendBtn').classList.toggle('hidden', !d.user.admin);
+      if (!d.user.admin && rasdPage.view === 'send') openRasd('');
+      if (rasdPage.wait) { rasdPage.wait = false; openRasd(d.user.admin ? 'send' : ''); }
+      if (rasdPage.view === 'send' && !el('tab-rasd').classList.contains('hidden')) loadRasd();
+      renderChatList();
+      if (chatId && !document.getElementById('tab-broadcast').classList.contains('hidden') && d.chat[chatId]?.last?.at > chatAt) loadChat();
+      renderAllDataViews();
+    }
+
+    const TEMPLATES = {
+      committees: 'السلام عليكم ورحمة الله 🌟\nمتابعة مسابقة اللجان: محتاجين نعرف اللجان اللي نفذت حدث الشهر ده، واللجان اللي لسه، وخطتكم للباقي.\nبرجاء مراجعة تاب مسابقة اللجان والرد هنا.',
+      familyDay: 'السلام عليكم ورحمة الله 👨‍👩‍👧‍👦\nبرجاء تأكيد ميعاد اليوم العائلي الجاي، والعدد المتوقع بنين وبنات.',
+      sheet: 'السلام عليكم ورحمة الله 📋\nبرجاء مراجعة شيت الفريق وتحديث الهيكل والأنشطة لحد النهارده.\nلو فيه حاجة معطلاكم اكتبوها هنا.',
+      party: 'السلام عليكم ورحمة الله 🎉\nمتابعة تجهيزات الحفلة السنوية: برجاء إرسال الميعاد والمكان وآخر المستجدات.'
+    };
+
+    const TAB_META = {
+      broadcast: {
+        title: 'رسايل الفرق',
+        subtitle: 'ابعت لفريق أو أكتر، وتابع شات كل فريق من هنا'
+      },
+      live: {
+        title: 'استفسارات الفرق',
+        subtitle: 'مين رد على الفرق، وبعد قد إيه، وإيه لسه مستني'
+      },
+      reports: {
+        title: 'التقارير وسرعة الاستجابة',
+        subtitle: 'مؤشرات الأداء، البحث عن مسؤول أو فريق، وتصدير التقارير'
+      },
+      leaderboard: {
+        title: 'الأداء',
+        subtitle: 'ترتيب المسؤولين والفرق في الرد على الاستفسارات'
+      },
+      rasd: {
+        title: 'تقارير الفرق - رصد',
+        subtitle: 'توليد التقارير، ومراجعتها، وإرسالها لكل فريق'
+      },
+      files: {
+        title: 'الملفات',
+        subtitle: 'محاضر الاجتماعات والأدلة ومستندات الإدارة'
+      }
+    };
+
+    // ==================== التنقل بين التبويبات ====================
+    function switchTab(tabName) {
+      if (tabName === 'files') loadFiles();
+      if (tabName === 'rasd') { if (!rasdPage.view && !state?.user) rasdPage.wait = true; else openRasd(rasdPage.view ?? (state.user.admin ? 'send' : ''), true); }
+      if (tabName === 'broadcast' && chatId) loadChat();
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all bg-gradient-to-l from-emerald-600 to-teal-600 text-white shadow-sm'
+          : 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold transition-all text-slate-600 hover:bg-emerald-50 hover:text-emerald-800';
+      });
+
+      document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'mobile-nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition text-emerald-700 bg-emerald-50'
+          : 'mobile-nav-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition text-slate-500';
+      });
+
+      const meta = TAB_META[tabName];
+      if (meta) {
+        document.getElementById('pageTitle').textContent = meta.title;
+        document.getElementById('pageSubtitle').textContent = meta.subtitle;
+      }
+    }
+
+    // ==================== حالة الاتصال ====================
+    function setConnection(on, label, note) {
+      isGatewayConnected = on;
+      const dot = on ? 'bg-green-500 pulse-dot' : 'bg-amber-500';
+      document.getElementById('headerStatusDot').className = `w-2 h-2 rounded-full ${dot}`;
+      document.getElementById('headerStatusText').textContent = label;
+      document.getElementById('sidebarStatusDot').className = `w-2.5 h-2.5 rounded-full ${dot}`;
+      document.getElementById('sidebarStatusText').textContent = label;
+      document.getElementById('sidebarStatusNote').textContent = note || '';
+      document.getElementById('headerStatusBadge').className = on
+        ? 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer'
+        : 'inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition cursor-pointer';
+    }
+
+    // ==================== الإرسال الجماعي ====================
+    function fillFilter(id, label, values) {
+      const el = document.getElementById(id), keep = el.value;
+      el.innerHTML = `<option value="">${label}</option>` + values.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+      el.value = values.includes(keep) ? keep : '';
+    }
+    const uniq = k => [...new Set(GROUPS.map(g => g[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ar', { numeric: true }));
+    const GRAD = /[567٥٦٧]|خامس|سادس|سابع|خريج/;
+    function shownGroups() {
+      const y = document.getElementById('yearFilter').value;
+      return GROUPS.filter(g => (!y || (y === 'الخريجين (5 و6 و7)' ? GRAD.test(g.year) : g.year === y)));
+    }
+
+    function renderGroupsCheckboxes() {
+      const years = uniq('year');
+      fillFilter('yearFilter', 'كل السنين', years.filter(y => GRAD.test(y)).length > 1 ? ['الخريجين (5 و6 و7)', ...years] : years);
+      const container = document.getElementById('groupsCheckboxList');
+      const filterSelect = document.getElementById('liveGroupFilter');
+
+      container.innerHTML = !GROUPS.length ? '<p class="text-sm text-slate-500 sm:col-span-2">مفيش فرق مفعلة. بعد ربط الجهاز اضغط «مزامنة من واتساب»، وبعدها اكتب «نعم» في عمود مفعل في تاب الفرق.</p>' : shownGroups().map(group => {
+        const checked = selectedGroupIds.has(group.id);
+        return `
+          <label class="flex items-start gap-3 p-3.5 rounded-xl border ${checked ? 'border-emerald-300 bg-emerald-50/60' : 'border-slate-200 bg-white'} hover:border-emerald-400 transition cursor-pointer">
+            <input
+              type="checkbox"
+              ${checked ? 'checked' : ''}
+              data-id="${esc(group.id)}" onchange="toggleGroupSelection(this.dataset.id)"
+              class="mt-1 w-4 h-4 accent-emerald-600 rounded cursor-pointer"
+            />
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2"><span class="text-sm font-bold text-slate-800 truncate">${esc(group.name)}</span>${chatOf(group.id).unread ? `<button type="button" data-id="${esc(group.id)}" onclick="event.preventDefault(); openChat(this.dataset.id, true)" class="shrink-0 px-2 py-0.5 rounded-full bg-green-600 text-white text-[11px] font-bold cursor-pointer">${chatOf(group.id).unread} جديدة</button>` : ''}</div>
+              <div class="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
+                <span class="truncate">${esc(group.people.join(' و '))}</span>
+                ${group.year ? `<span class="shrink-0">• ${/^\d+$/.test(group.year) ? 'سنة ' : ''}${esc(group.year)}</span>` : ''}
+              </div>
+              ${group.people.length < 2 || (group.check && group.check !== 'تمام') ? `<div class="text-[11px] text-amber-800 font-semibold mt-0.5">${esc(group.people.length < 2 && group.check === 'تمام' ? 'ناقص مسؤول' : group.check || 'ناقص مسؤولين')}</div>` : ''}
+            </div>
+          </label>
+        `;
+      }).join('');
+
+      const keep = filterSelect.value;
+      filterSelect.innerHTML = `<option value="all">كل الفرق</option>` + GROUPS.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('');
+      filterSelect.value = GROUPS.some(g => g.id === keep) ? keep : 'all';
+      updateSelectionStats();
+    }
+
+    function toggleGroupSelection(groupId) {
+      if (selectedGroupIds.has(groupId)) {
+        selectedGroupIds.delete(groupId);
+      } else {
+        selectedGroupIds.add(groupId);
+      }
+      renderGroupsCheckboxes();
+      updatePreview();
+    }
+
+    function selectAllGroups(selectAll) {
+      selectedGroupIds = selectAll ? new Set([...selectedGroupIds, ...shownGroups().map(g => g.id)]) : new Set();
+      renderGroupsCheckboxes();
+      updatePreview();
+    }
+
+    function updateDelayLabel() {
+      const delay = Number(document.getElementById('delaySlider').value);
+      document.getElementById('delayValue').textContent = delay;
+      updateSelectionStats();
+    }
+
+    function updateSelectionStats() {
+      const count = selectedGroupIds.size;
+      const delay = Number(document.getElementById('delaySlider').value);
+      const totalSec = count ? (count - 1) * delay + count * 2 : 0;
+
+      document.getElementById('selectedGroupsCount').textContent = count;
+      document.getElementById('estimatedTime').textContent = totalSec < 90 ? `${totalSec} ثانية` : `${Math.round(totalSec / 60)} دقيقة تقريباً`;
+      document.getElementById('sendBroadcastBtn').disabled = (isBroadcasting && !sendLater) || count === 0 || state?.user?.canSend === false;
+      disarmSend();
+    }
+
+    function applyTemplate(key, quiet) {
+      const textarea = document.getElementById('broadcastMessage');
+      textarea.value = TEMPLATES[key] || '';
+      updatePreview();
+      if (!quiet) showToast('اتحمل القالب. راجعه قبل الإرسال.', 'info');
+    }
+
+    function updatePreview() {
+      disarmSend();
+      const text = document.getElementById('broadcastMessage').value.trim();
+      document.getElementById('charCount').textContent = `${text.length} حرف`;
+      if (!chatId) renderChat();
+    }
+
+    function disarmSend() {
+      confirmArmed = false;
+      document.getElementById('sendBtnText').textContent = state?.user?.canSend === false ? 'حسابك للمتابعة فقط' : sendLater ? 'جدولة الرسالة' : isBroadcasting ? 'جاري الإرسال...' : 'إرسال للفرق المحددة';
+    }
+
+    // ==================== جدولة الرسايل ====================
+    const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    const cairoDay = ms => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Cairo' }).format(ms);
+    const whenFmt = new Intl.DateTimeFormat('ar-EG', { timeZone: 'Africa/Cairo', weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', numberingSystem: 'latn' });
+    const el = id => document.getElementById(id);
+    let sendLater = false;
+    function setSendMode(later) {
+      sendLater = later;
+      document.querySelectorAll('.mode-btn').forEach(b => { b.className = 'mode-btn px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ' + (!!b.dataset.later === later ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'); });
+      el('scheduleBox').classList.toggle('hidden', !later); el('schValid').textContent = state?.settings?.valid ?? 120;
+      if (!el('schDate').value) el('schDate').value = cairoDay(Date.now() + 86400000);
+      renderWhen(); updateSelectionStats();
+    }
+    function renderWhen() {
+      const r = el('schRepeat').value;
+      el('schDate').classList.toggle('hidden', r !== 'مرة واحدة'); el('schWeek').classList.toggle('hidden', r !== 'كل أسبوع'); el('schMonth').classList.toggle('hidden', r !== 'كل شهر');
+      disarmSend();
+    }
+    async function saveSchedule(message, teams) {
+      const repeat = el('schRepeat').value, btn = el('sendBroadcastBtn');
+      btn.disabled = true;
+      try {
+        const r = await api('plan', { message, teams, repeat, day: el(repeat === 'مرة واحدة' ? 'schDate' : repeat === 'كل أسبوع' ? 'schWeek' : 'schMonth').value, time: el('schTime').value });
+        showToast(`اتجدولت لـ ${teams.length} فريق. أول ميعاد: ${whenFmt.format(r.next)}`, 'success');
+        setSendMode(false); await refreshData(); el('plansCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch (err) { showToast(err.message, 'warning'); }
+      updateSelectionStats();
+    }
+    let stopping = '';
+    function renderPlans() {
+      const list = state?.plans ?? [];
+      el('plansCard').classList.toggle('hidden', !list.length);
+      el('plansList').innerHTML = [...list].sort((a, b) => (a.next ?? 9e15) - (b.next ?? 9e15)).map(p => {
+        const run = Object.entries(p.run).map(([k, n]) => `${k}: ${n}`).join('، ');
+        return `<div class="py-3.5 space-y-1.5">
+          <div class="flex items-start justify-between gap-3"><p class="text-sm font-semibold text-slate-800 line-clamp-2 whitespace-pre-line break-words min-w-0">${esc(p.message)}</p>
+          ${p.on || p.run['في الانتظار'] ? `<button type="button" data-id="${esc(p.id)}" onclick="stopPlan(this, this.dataset.id)" class="shrink-0 py-1 text-xs font-bold text-amber-800 hover:underline cursor-pointer">${stopping === p.id ? 'اضغط تاني للإيقاف' : 'إيقاف'}</button>` : ''}</div>
+          <div class="text-xs text-slate-600">${p.on ? `<b class="text-emerald-700">${p.repeat === 'مرة واحدة' ? '' : p.repeat + '، الجاي '}${whenFmt.format(p.next)}</b> • ` : ''}<span title="${esc(p.teams.join('، '))}">${p.count === 1 ? esc(p.teams[0] || 'فريق') : `${p.count} فريق`}</span>${state.user.admin ? ` • ${esc(p.by)}` : ''}</div>
+          ${run || p.result ? `<div class="text-xs ${/فاتت|وقفت|ما اتبعتتش|فشل|غير مؤكد/.test(run + p.result) ? 'text-amber-800 font-semibold' : 'text-slate-500'}">${p.lastAt ? `آخر مرة ${showTime(p.lastAt)}: ` : ''}${esc(run || p.result)}</div>` : ''}
+        </div>`; }).join('');
+    }
+    async function stopPlan(btn, id) {
+      if (stopping !== id) { stopping = id; btn.textContent = 'اضغط تاني للإيقاف'; return; }
+      stopping = ''; btn.disabled = true;
+      try { await api('unplan', { id }); showToast('الجدولة وقفت.', 'success'); await refreshData(); if (id === 'رصد') await loadRasd(true); } catch (err) { showToast(err.message, 'warning'); }
+      btn.disabled = false; if (id === 'رصد') btn.textContent = 'إيقاف الجدولة';
+    }
+
+    async function startBroadcast() {
+      if (isBroadcasting && !sendLater) return;
+      const message = document.getElementById('broadcastMessage').value.trim();
+      const groupIds = GROUPS.filter(g => selectedGroupIds.has(g.id)).map(g => g.id);
+      if (!message) return showToast('يرجى كتابة نص الرسالة قبل الإرسال.', 'warning');
+      if (!groupIds.length) return showToast('يرجى اختيار فريق واحد على الأقل.', 'warning');
+      if (sendLater) return saveSchedule(message, groupIds);
+      // الرسالة هتوصل لناس حقيقية، فالضغطة الأولى للتأكيد فقط
+      if (!confirmArmed) {
+        confirmArmed = true;
+        document.getElementById('sendBtnText').textContent = `اضغط تاني لتأكيد الإرسال إلى ${groupIds.length} فريق`;
+        if (!isGatewayConnected) showToast(`الجهاز مش متصل. الرسالة هتستنى، ولو عدى ${state.settings.valid} دقيقة هتتلغي.`, 'warning');
+        return;
+      }
+      isBroadcasting = true; updateSelectionStats();
+      try {
+        const r = await api('broadcast', { message, groupIds, delaySec: Number(document.getElementById('delaySlider').value) });
+        watching = r.campaignId;
+        showToast(`اتسجل الإرسال إلى ${r.total} فريق. تقدر تقفل الصفحة والجهاز هيكمل.`, 'success');
+        schedulePoll();
+      } catch (err) {
+        isBroadcasting = false; updateSelectionStats();
+        showToast(err.message, 'warning');
+      }
+    }
+
+    function renderProgress(c) {
+      const was = isBroadcasting;
+      // لحظة البداية ممكن توصل قراءة أقدم من الحملة الجديدة
+      if (watching && c?.id !== watching) return;
+      isBroadcasting = !!state.busy;
+      if (was !== isBroadcasting) updateSelectionStats();
+      document.getElementById('cancelBtn').classList.toggle('hidden', !c?.waiting || !state.user.canSend);
+      if (!c || (!c.active && watching !== c.id)) return;
+      const ICON = { 'تم الإرسال': '✅', 'فشل': '❌', 'غير مؤكد': '⚠️', 'ملغي': '🚫', 'جاري الإرسال': '📤', 'في الانتظار': '⏳' };
+      const left = c.rows.filter(r => r.status === 'في الانتظار' || r.status === 'جاري الإرسال'), bad = c.rows.filter(r => r.status === 'فشل' || r.status === 'غير مؤكد' || r.status === 'ملغي');
+      const pct = Math.round((c.rows.length - left.length) / c.rows.length * 100);
+      document.getElementById('broadcastProgressBox').classList.remove('hidden');
+      document.getElementById('progressBar').style.width = `${pct}%`;
+      document.getElementById('progressPercent').textContent = `${pct}%`;
+      document.getElementById('progressStatusText').textContent = left.length ? (isGatewayConnected ? `الفريق التالي: ${left[0].groupName}` : 'مستني الجهاز يتصل')
+        : bad.length ? `انتهى الإرسال. ${bad.length} من ${c.rows.length} محتاج مراجعة.` : 'اكتمل الإرسال لكل الفرق.';
+      const logEl = document.getElementById('broadcastLog');
+      logEl.innerHTML = '';
+      c.rows.forEach(r => appendLog(logEl, `${ICON[r.status] || '•'} ${r.groupName}: ${r.status}${r.note ? ` (${r.note})` : ''}`));
+      if (watching && !c.active) {
+        watching = null;
+        showToast(bad.length ? 'انتهى الإرسال، وفيه فرق محتاجة مراجعة.' : 'اكتمل الإرسال لكل الفرق.', bad.length ? 'warning' : 'success');
+      }
+    }
+
+    async function cancelBroadcast() {
+      const btn = document.getElementById('cancelBtn');
+      btn.disabled = true;
+      try {
+        watching = state.campaign.id;
+        const r = await api('cancel', { campaignId: state.campaign.id });
+        showToast(`اتلغى الإرسال لـ ${r.canceled} فريق.`, 'success');
+        await refreshData();
+      } catch (err) { showToast(err.message, 'warning'); }
+      btn.disabled = false;
+    }
+
+    async function syncGroups() {
+      const btn = document.getElementById('syncBtn');
+      btn.disabled = true; btn.textContent = 'جاري المزامنة...';
+      try {
+        if (!isGatewayConnected) throw new Error('الجهاز مش متصل. شغّل البرنامج عليه الأول.');
+        const before = state.syncedAt;
+        await api('sync', {});
+        // الجهاز بيسأل الشيت كل نص دقيقة تقريباً
+        for (let i = 0; i < 12 && state.syncedAt === before; i++) { await new Promise(r => setTimeout(r, 7000)); await refreshData(); }
+        if (state.syncedAt === before) throw new Error('الجهاز ما ردش. اتأكد إنه شغال.');
+        showToast('تمت المزامنة. كمّل بيانات الفرق الجديدة في تاب الفرق.', 'success');
+      } catch (err) { showToast(err.message, 'warning'); }
+      btn.disabled = false; btn.textContent = 'مزامنة من واتساب';
+    }
+
+    function appendLog(container, text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      container.appendChild(div);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    // ==================== التطبيق والإشعارات ====================
+    let installPrompt = null, swReg = null, pushSub = null;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const canPush = () => !ON_GOOGLE && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    async function startApp() {
+      if (ON_GOOGLE || !('serviceWorker' in navigator)) return;
+      navigator.serviceWorker.addEventListener('message', e => { if (e.data?.open) { location.hash = ''; location.hash = e.data.open; } });
+      try { swReg = await navigator.serviceWorker.register('sw.js'); pushSub = await swReg.pushManager?.getSubscription() ?? null; } catch (err) { swReg = null; }
+      renderApp();
+      // بنأكد الاشتراك مع كل فتح، عشان لو المفتاح أو العنوان اتغير
+      if (pushSub && state) savePush().catch(() => {});
+    }
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; renderApp(); });
+    addEventListener('appinstalled', () => { installPrompt = null; renderApp(); });
+    async function installApp() { if (!installPrompt) return; installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; renderApp(); }
+    const pushIsOn = () => !!pushSub && Notification.permission === 'granted';
+    function renderApp() {
+      const note = el('pushNote'), btn = el('pushBtn'), on = canPush() && pushIsOn();
+      note.textContent = ON_GOOGLE ? 'الإشعارات والأيقونة بيشتغلوا من لينك التطبيق. اطلبه من الإدارة.'
+        : isIOS && !standalone() ? 'على الأيفون: افتح اللينك من Safari، اضغط زر المشاركة، واختار «إضافة إلى الشاشة الرئيسية». بعدها افتح التطبيق من الأيقونة، وفعّل الإشعارات من هنا.'
+        : !canPush() ? 'المتصفح ده مش بيدعم الإشعارات. جرّب Chrome على الأندرويد أو الكمبيوتر.'
+        : Notification.permission === 'denied' ? 'الإشعارات مقفولة لينا في إعدادات الموبايل أو المتصفح. اسمح بيها من هناك، وارجع هنا.'
+        : on ? 'الإشعارات شغالة على الجهاز ده. هيوصلك إشعار لما حد من الفرق يكتب.' : 'فعّل الإشعارات عشان تعرف لما حد من الفرق يكتب، حتى لو التطبيق مقفول.';
+      btn.classList.toggle('hidden', !canPush() || (isIOS && !standalone()) || Notification.permission === 'denied');
+      btn.textContent = on ? 'إيقاف الإشعارات' : 'تفعيل الإشعارات';
+      el('pushOn').classList.toggle('hidden', !on); el('pushMode').value = store('pushMode') || 'كل الرسايل';
+      el('installBtn').classList.toggle('hidden', !installPrompt);
+      el('appDot').classList.toggle('hidden', ON_GOOGLE || on || !!store('appSeen'));
+      el('whoami').textContent = state?.user ? `${state.user.name}${state.user.admin ? ' (إدارة)' : ''}` : '';
+      const list = state?.devices ?? []; el('devicesBox').classList.toggle('hidden', !list.length);
+      el('devicesList').innerHTML = list.map(d => `<div class="py-2.5 flex items-center justify-between gap-3 text-sm"><span class="min-w-0 truncate font-semibold text-slate-800" dir="auto">${esc(d.name)}</span><span class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold ${d.on ? d.active ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-700' : 'bg-amber-100 text-amber-800'}">${d.on ? d.active ? 'شغال وبيبعت' : 'احتياطي جاهز' : d.status === 'qr' ? 'محتاج مسح QR' : `مقفول من ${showTime(d.at)}`}</span></div>`).join('');
+    }
+    function openApp() { el('appBox').classList.remove('hidden'); store('appSeen', '1'); renderApp(); }
+    function closeApp() { el('appBox').classList.add('hidden'); }
+    addEventListener('keydown', e => { if (e.key === 'Escape') closeApp(); });
+    const keyBytes = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const keyText = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    async function savePush() {
+      if (!pushSub) return;
+      if (state.push && pushSub.options?.applicationServerKey && keyText(pushSub.options.applicationServerKey) !== state.push) { await pushSub.unsubscribe(); pushSub = await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(state.push) }); }
+      const j = pushSub.toJSON();
+      await api('subscribe', { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, mode: store('pushMode') || 'كل الرسايل' });
+    }
+    const togglePush = btn => busy(btn, async () => {
+      if (pushIsOn()) { const end = pushSub.endpoint; await pushSub.unsubscribe(); pushSub = null; renderApp(); await api('subscribe', { endpoint: end, off: true }).catch(() => {}); return showToast('الإشعارات وقفت على الجهاز ده.', 'success'); }
+      const ask = await Notification.requestPermission();
+      if (ask !== 'granted') { renderApp(); return; }
+      if (!state?.push) throw new Error('شغّل برنامج الجهاز الأول، وحدّث الصفحة وجرّب تاني.');
+      try { swReg = await navigator.serviceWorker.ready; pushSub = await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(state.push) }); }
+      catch (err) { throw new Error('المتصفح رفض الاشتراك في الإشعارات. جرّب تاني أو استخدم Chrome.'); }
+      await savePush(); renderApp(); showToast('الإشعارات اشتغلت على الجهاز ده.', 'success');
+    });
+    const changeMode = () => { store('pushMode', el('pushMode').value); savePush().then(() => showToast('اتحفظ.', 'success')).catch(err => showToast(err.message, 'warning')); };
+    // لينك الإشعار بيفتح شات الفريق أو تقارير رصد
+    function followLink() {
+      const h = decodeURIComponent(location.hash); if (!state || !h) return;
+      if (h.startsWith('#chat=')) { const id = h.slice(6); if (GROUPS.some(g => g.id === id)) openChat(id, true); } else if (h === '#rasd') switchTab('rasd'); else return;
+      closeApp(); history.replaceState(null, '', location.pathname);
+    }
+    addEventListener('hashchange', followLink);
+
+    // ==================== صور وملفات الشات ====================
+    const mediaGot = {}; // اللي نزل بيفضل لحد ما الصفحة تتقفل
+    const sizeOf = kb => !kb ? '' : kb < 1024 ? ` (${kb} KB)` : ` (${Math.round(kb / 102.4) / 10} MB)`;
+    function mediaHtml(m) {
+      if (!m.media) return '';
+      const g = mediaGot[m.id], mime = m.media.mime, kind = /^image\/(jpeg|png|webp|gif)$/.test(mime) ? 'image' : /^audio\//.test(mime) ? 'audio' : /^video\//.test(mime) ? 'video' : 'file';
+      if (!g || g.error) return `<button type="button" data-id="${esc(m.id)}" onclick="getMedia(this.dataset.id)" class="block mt-1.5 px-3 py-2 rounded-lg bg-slate-100 text-emerald-700 text-xs font-bold cursor-pointer">${{ image: 'اعرض الصورة', audio: 'شغّل التسجيل', video: 'اعرض الفيديو', file: `نزّل ${esc(m.media.name)}` }[kind]}${sizeOf(m.media.kb)}</button>${g ? `<p class="text-[11px] text-amber-800 font-semibold mt-1">${esc(g.error)}</p>` : ''}`;
+      if (g.wait) return '<p class="mt-1.5 text-xs text-slate-600 font-semibold">جاري التحميل من الجهاز. ممكن ياخد نص دقيقة...</p>';
+      const save = `<a href="${g.url}" download="${esc(m.media.name)}" class="inline-block py-1.5 text-xs font-bold text-emerald-700 hover:underline">${kind === 'file' ? `نزّل ${esc(m.media.name)}` : 'حفظ'}</a>`;
+      return `<div class="mt-1.5">${kind === 'image' ? `<img src="${g.url}" onload="showWhole(this)" alt="صورة من الشات" class="rounded-lg max-h-72 max-w-full" />` : kind === 'audio' ? `<audio controls src="${g.url}" class="w-60 max-w-full"></audio>` : kind === 'video' ? `<video controls playsinline src="${g.url}" class="rounded-lg max-h-72 max-w-full"></video>` : ''}${save}</div>`;
+    }
+    function showWhole(img) { const b = el('chatBody'), over = img.getBoundingClientRect().bottom - b.getBoundingClientRect().bottom; if (over > 0) b.scrollTop += over + 70; }
+    async function getMedia(id) {
+      mediaGot[id] = { wait: true }; renderChat();
+      try {
+        let f = null;
+        for (const end = Date.now() + 110000; !f && Date.now() < end;) { const d = await api('media', { id }); if (d.wait) await new Promise(r => setTimeout(r, POLL_SENDING * 0.6)); else f = d; }
+        if (!f) throw new Error('الملف مش متاح. ممكن يكون قديم أو اتبعت والجهاز مقفول.');
+        mediaGot[id] = { url: URL.createObjectURL(new Blob([Uint8Array.from(atob(f.data), c => c.charCodeAt(0))], { type: /^(image|audio|video)\//.test(f.mime) && !/svg/.test(f.mime) ? f.mime : 'application/octet-stream' })) };
+      } catch (err) { mediaGot[id] = { error: err.message }; }
+      renderChat();
+    }
+
+    // ==================== الشات ====================
+    let chatId = '', chatAt = 0, chatData = null, quoteId = null;
+    const chatOf = id => state?.chat?.[id] ?? { unread: 0 };
+    function renderChatList() {
+      const sel = document.getElementById('chatTeam'), total = GROUPS.reduce((n, g) => n + chatOf(g.id).unread, 0);
+      if (chatId && !GROUPS.some(g => g.id === chatId)) { chatId = ''; renderChat(); }
+      // اللي فيه رسايل جديدة الأول
+      const order = [...GROUPS].sort((a, b) => (chatOf(b.id).unread > 0) - (chatOf(a.id).unread > 0));
+      const html = '<option value="">معاينة الرسالة الجماعية</option>' + order.map(g => `<option value="${esc(g.id)}">${chatOf(g.id).unread ? '🟢 ' : ''}${esc(g.name)}${chatOf(g.id).unread ? ` (${chatOf(g.id).unread} جديدة)` : ''}</option>`).join('');
+      if (sel.dataset.html !== html) { sel.innerHTML = html; sel.dataset.html = html; }
+      sel.value = chatId;
+      const news = order.filter(g => chatOf(g.id).unread && g.id !== chatId), box = document.getElementById('chatUnread');
+      box.classList.toggle('hidden', !news.length);
+      box.innerHTML = news.map(g => `<button type="button" data-id="${esc(g.id)}" onclick="openChat(this.dataset.id)" class="shrink-0 px-3 py-1.5 rounded-full bg-white border border-green-200 text-green-900 text-xs font-bold cursor-pointer">${esc(g.name)} <span class="tabular-nums px-1.5 rounded-full bg-green-600 text-white">${chatOf(g.id).unread}</span></button>`).join('');
+      ['unreadDesktop', 'unreadMobile'].forEach(id => { const el = document.getElementById(id); el.textContent = total > 99 ? '99+' : total; el.classList.toggle('hidden', !total); });
+      const key = GROUPS.map(g => chatOf(g.id).unread).join();
+      if (renderChatList.key !== key) { renderChatList.key = key; renderGroupsCheckboxes(); }
+    }
+    async function openChat(id, jump) {
+      if (id !== chatId) { chatData = null; chatAt = 0; setQuote(null); document.getElementById('chatInput').value = ''; }
+      chatId = id; document.getElementById('chatTeam').value = id;
+      renderChat();
+      if (jump) { switchTab('broadcast'); document.getElementById('chatCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      if (id) await loadChat();
+    }
+    async function loadChat() {
+      const id = chatId;
+      try {
+        const d = await api('chat', { groupId: id });
+        if (id !== chatId) return;
+        chatData = d; chatAt = Math.max(0, ...d.messages.map(m => m.at));
+        if (state?.chat?.[id]) state.chat[id].unread = 0;
+        renderChat(); renderChatList();
+      } catch (err) { showToast(err.message, 'warning'); }
+    }
+    const bubble = (side, name, text, foot, extra = '', after = '') => `<div class="${side === 'me' ? 'self-start bg-[#d9fdd3]' : side === 'resp' ? 'self-start bg-white border border-emerald-200' : 'self-end bg-white'} max-w-[88%] rounded-2xl px-3 py-2 shadow-sm">${name}${extra}<p class="text-sm text-slate-800 whitespace-pre-line break-words leading-relaxed">${esc(text).replace(/\*([^*\n]+)\*/g, '<b>$1</b>')}</p>${after}<div class="flex flex-wrap items-center justify-end gap-x-3 text-[11px] text-slate-500 mt-1">${foot}</div></div>`;
+    function renderChat() {
+      const body = document.getElementById('chatBody');
+      if (body.dataset.id === chatId && [...body.querySelectorAll('audio, video')].some(x => !x.paused)) return; // ما نقطعش التسجيل وهو شغال
+      const stick = body.scrollHeight - body.scrollTop - body.clientHeight < 80 || !body.dataset.id || body.dataset.id !== chatId;
+      document.getElementById('chatForm').classList.toggle('hidden', !chatId || state?.user?.canSend === false);
+      if (!chatId) {
+        const text = document.getElementById('broadcastMessage').value.trim(), names = GROUPS.filter(g => selectedGroupIds.has(g.id)).map(g => g.name);
+        body.innerHTML = `<p class="self-center text-xs text-slate-600 bg-white/80 rounded-lg px-3 py-1">${!names.length ? 'دي معاينة. اختار الفرق اللي هتستقبل الرسالة' : names.length === 1 ? `هتتبعت إلى ${esc(names[0])}` : `هتتبعت إلى ${names.length} فريق`}</p>` + bubble('me', '<div class="text-[11px] font-bold text-green-800 mb-0.5">إدارة التدريب</div>', (text || 'اكتب نص الرسالة لمعاينتها هنا...') + (text && state?.user && !state.user.admin ? `\n\n${state.user.name} - إدارة التدريب` : ''), `<span class="tabular-nums">${timeFmt.format(Date.now())}</span>`);
+      } else if (!chatData) body.innerHTML = '<p class="m-auto text-sm text-slate-600">جاري التحميل...</p>';
+      else {
+        const admin = state?.user?.admin, TAG = { 'مفتوح': ['مستني رد', 'bg-amber-100 text-amber-800'], 'تم الرد': ['اترد عليه', 'bg-green-100 text-green-800'], 'ردت الإدارة': ['ردت الإدارة', 'bg-slate-100 text-slate-600'], 'تأكيد يدوي': ['اترد بره الجروب', 'bg-green-100 text-green-800'] };
+        const canSend = state?.user?.canSend !== false;
+        body.innerHTML = (!chatData.messages.length ? '<p class="m-auto text-sm text-slate-600 text-center">لسه مفيش رسايل. الشات بيبدأ من وقت تشغيل النظام.</p>' : chatData.messages.map(m => {
+          if (m.type === 'تفاعل') return `<p class="self-center text-xs text-slate-600 bg-white/80 rounded-lg px-3 py-1">${esc(m.name)} تفاعل بـ ${esc(m.text)}${m.quote ? ` على «${esc(m.quote.text.slice(0, 40))}»` : ''}</p>`;
+          const member = m.role === 'عضو', tag = TAG[m.inquiry];
+          const quote = m.quote ? `<div class="rounded-lg bg-slate-100 border-r-4 border-green-700 px-2 py-1 mb-1 text-xs text-slate-600"><b>${esc(m.quote.name)}</b><div class="truncate">${esc(m.quote.text)}</div></div>` : '';
+          const foot = `${tag ? `<span class="px-2 py-0.5 rounded-full font-bold ${tag[1]}">${tag[0]}</span>` : ''}${member && admin ? `<button type="button" data-id="${esc(m.id)}" data-as="${tag ? 'no' : 'yes'}" onclick="markInquiry(this)" class="py-1 font-bold hover:underline cursor-pointer">${tag ? 'مش استفسار' : 'احسبها استفسار'}</button>` : ''}${canSend ? `<button type="button" data-id="${esc(m.id)}" onclick="setQuote(this.dataset.id)" class="py-1 font-bold text-green-800 hover:underline cursor-pointer">رد</button>` : ''}<span class="tabular-nums">${showTime(m.at)}</span>`;
+          return bubble(member ? 'member' : m.role === 'مسؤول' ? 'resp' : 'me', `<div class="text-[11px] font-bold mb-0.5 ${member ? 'text-slate-600' : 'text-emerald-700'}">${esc(m.name || 'عضو')}${m.role === 'مسؤول' ? ' • مسؤول تدريب' : ''}</div>`, m.text, foot, quote, mediaHtml(m));
+        }).join('')) + chatData.waiting.map(w => bubble('me', `<div class="text-[11px] font-bold text-green-800 mb-0.5">${esc(w.by)}</div>`, w.text, `<span class="font-bold ${/فشل|غير|ملغي/.test(w.status) ? 'text-amber-800' : ''}">${/فشل|غير|ملغي/.test(w.status) ? esc(w.status) + (w.note ? ': ' + esc(w.note) : '') : 'بتتبعت...'}</span>`)).join('');
+      }
+      body.dataset.id = chatId;
+      if (stick) body.scrollTop = body.scrollHeight;
+    }
+    function setQuote(id) {
+      const m = id && chatData?.messages.find(x => x.id === id), box = document.getElementById('chatQuote');
+      quoteId = m ? id : null;
+      box.classList.toggle('hidden', !m); box.classList.toggle('flex', !!m);
+      if (m) { document.getElementById('chatQuoteText').textContent = `${m.name}: ${m.text}`; document.getElementById('chatInput').focus(); }
+    }
+    async function sendReply(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput'), btn = document.getElementById('chatSend'), message = input.value.trim(), id = chatId;
+      if (!message || btn.disabled) return;
+      btn.disabled = true;
+      try {
+        await api('reply', { groupId: id, message, quote: quoteId || '' });
+        if (id === chatId) { input.value = ''; setQuote(null); document.getElementById('chatBody').dataset.id = ''; await loadChat(); }
+        if (!isGatewayConnected) showToast('الجهاز مش متصل. الرد هيستنى لحد ما يشتغل.', 'warning');
+        clearTimeout(chatPoll); chatPoll = setTimeout(watchChat, POLL_SENDING);
+      } catch (err) { showToast(err.message, 'warning'); }
+      btn.disabled = false;
+    }
+    let chatPoll = null;
+    async function watchChat() {
+      if (!chatId || !chatData?.waiting.some(w => !/فشل|غير|ملغي/.test(w.status))) return;
+      await loadChat(); chatPoll = setTimeout(watchChat, POLL_SENDING);
+    }
+    async function markInquiry(btn) {
+      btn.disabled = true;
+      try { await api('mark', { id: btn.dataset.id, as: btn.dataset.as }); showToast(btn.dataset.as === 'no' ? 'اتشالت من الاستفسارات.' : 'اتحسبت استفسار.', 'success'); await refreshData(); if (chatId) await loadChat(); }
+      catch (err) { showToast(err.message, 'warning'); btn.disabled = false; }
+    }
+
+    // ==================== الاستفسارات ====================
+    const ST = { pending: ['بانتظار رد', 'bg-amber-100 text-amber-800'], missed: ['ما اتردش عليه', 'bg-red-100 text-red-800'], answered: ['تم الرد', 'bg-green-100 text-green-800'], late: ['رد متأخر', 'bg-amber-100 text-amber-800'], admin: ['ردت الإدارة', 'bg-slate-100 text-slate-600'], manual: ['تأكيد يدوي', 'bg-green-100 text-green-800'] };
+    const pill = s => `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 whitespace-nowrap ${ST[s][1]}">${ST[s][0]}</span>`;
+    function setLiveStatusFilter(status) {
+      liveStatusFilter = status;
+      document.querySelectorAll('.status-filter-btn').forEach(btn => {
+        btn.className = 'status-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ' + (btn.dataset.status === status ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600');
+      });
+      renderLiveFeed();
+    }
+    function renderLiveFeed() {
+      const team = document.getElementById('liveGroupFilter').value, list = document.getElementById('liveFeedList'), rank = { pending: 0, missed: 1 };
+      const match = { all: () => true, pending: s => s === 'pending', missed: s => s === 'missed', answered: s => s !== 'pending' && s !== 'missed' }[liveStatusFilter];
+      const rows = (state?.live ?? []).filter(r => (team === 'all' || r.groupId === team) && match(r.status)).sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2) || (a.status === 'pending' ? a.askedAt - b.askedAt : b.askedAt - a.askedAt)).slice(0, 60);
+      list.innerHTML = !rows.length ? `<div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">${state?.live?.length ? 'مفيش استفسارات بالفلتر ده.' : 'لسه مفيش استفسارات. هتظهر هنا أول ما حد من الفرق يسأل.'}</div>` : rows.map(r => `
+        <div class="bg-white rounded-2xl border ${r.status === 'missed' ? 'border-red-200' : 'border-emerald-100'} shadow-sm p-4 sm:p-5 flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0"><div class="font-bold text-slate-900 text-sm">${esc(r.groupName)}</div><div class="text-xs text-slate-500">${esc(r.asker)} • ${showTime(r.askedAt)}</div></div>
+            ${pill(r.status)}
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-100 p-3 text-sm text-slate-700 whitespace-pre-line break-words">${esc(r.text) || 'النص اتمسح بعد مدة الحفظ.'}</div>
+          <div class="grid grid-cols-2 gap-2 text-xs">${r.people.map(p => `<div class="min-w-0 rounded-lg border border-slate-100 px-3 py-2"><div class="font-bold text-slate-700 truncate">${esc(p.name)}</div><div class="${p.minutes === null ? 'text-slate-500' : 'text-emerald-700 font-semibold'} tabular-nums">${p.minutes === null ? (r.status === 'pending' ? 'لسه' : 'ما ردش') : `رد بعد ${showMins(p.minutes)}`}</div></div>`).join('')}</div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+            <button type="button" data-id="${esc(r.groupId)}" onclick="openChat(this.dataset.id, true)" class="py-1.5 text-emerald-700 hover:underline cursor-pointer">افتح الشات</button>
+            ${state?.user?.admin ? `<span class="flex gap-4">${['pending', 'missed'].includes(r.status) ? `<button type="button" data-id="${esc(r.id)}" data-as="done" onclick="markInquiry(this)" class="py-1.5 text-slate-600 hover:underline cursor-pointer">اترد بره الجروب</button>` : ''}<button type="button" data-id="${esc(r.id)}" data-as="no" onclick="markInquiry(this)" class="py-1.5 text-slate-500 hover:underline cursor-pointer">مش استفسار</button></span>` : ''}
+          </div>
+        </div>`).join('');
+      const open = (state?.live ?? []).filter(r => r.status === 'pending').length;
+      document.getElementById('pendingBadgeDesktop').textContent = open;
+      document.getElementById('pendingBadgeMobile').textContent = open;
+    }
+
+    // ==================== التقارير و CSV ====================
+    function renderReportsTable() {
+      const q = document.getElementById('reportSearchInput').value.trim().toLowerCase();
+      const filtered = (state?.history ?? []).filter(r => [r.groupName, r.by, ...r.people.map(p => p.name)].some(v => String(v).toLowerCase().includes(q)));
+      const shown = filtered.slice(0, 300);
+      document.getElementById('reportsNote').textContent = !filtered.length ? 'لا توجد بيانات في الفترة دي.' : filtered.length > shown.length ? `معروض أحدث ${shown.length} من ${filtered.length}. ملف CSV فيه الكل.` : '';
+      document.getElementById('reportsTableBody').innerHTML = shown.map(r => `
+          <tr class="hover:bg-emerald-50/40 transition">
+            <td class="py-3 px-3 font-bold text-slate-800">${esc(r.groupName)}</td>
+            <td class="py-3 px-3 text-slate-500 tabular-nums whitespace-nowrap">${showTime(r.askedAt)}</td>
+            <td class="py-3 px-3 font-bold tabular-nums whitespace-nowrap ${r.minutes !== null ? 'text-emerald-700' : 'text-slate-400'}">${showMins(r.minutes)}</td>
+            <td class="py-3 px-3 text-slate-600">${esc(r.by) || '—'}</td>
+            <td class="py-3 px-3">${pill(r.status)}</td>
+          </tr>`).join('');
+      const k = state?.kpi;
+      if (!k) return;
+      const trend = document.getElementById('kpiTrend');
+      document.getElementById('kpiAvgTime').textContent = showMins(k.avgMinutes);
+      trend.textContent = k.trend === null ? `خلال آخر ${state.settings.days} يوم` : k.trend === 0 ? 'نفس سرعة الأسبوع اللي فات' : `${k.trend > 0 ? 'أسرع' : 'أبطأ'} بـ ${Math.abs(k.trend)}% من الأسبوع اللي فات`;
+      trend.className = `text-xs mt-1 font-semibold ${k.trend < 0 ? 'text-amber-800' : 'text-emerald-700'}`;
+      document.getElementById('kpiReplyRate').textContent = k.replyRate === null ? '—' : `${k.replyRate}%`;
+      document.getElementById('kpiRateNote').textContent = `خلال ${state.settings.hours} ساعة، من ${k.total} استفسار`;
+      document.getElementById('kpiActiveCount').textContent = k.open;
+      document.getElementById('kpiActiveNote').textContent = k.missed ? `و${k.missed} عدى عليهم ${state.settings.hours} ساعة من غير رد` : 'مفيش استفسارات متأخرة';
+    }
+
+    function exportReportsCSV() {
+      try {
+        const headers = ['الفريق', 'وقت الاستفسار', 'السرعة (دقيقة)', 'رد من', 'الحالة'];
+        const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Cairo', dateStyle: 'short', timeStyle: 'short' });
+        const rows = (state?.history ?? []).map(r => [r.groupName, day.format(r.askedAt), r.minutes ?? '', r.by, ST[r.status][0]]);
+        if (!rows.length) return showToast('لا توجد بيانات للتصدير.', 'warning');
+        // يمنع إن اسم زي ‎=1+1 يتنفذ كمعادلة في Excel
+        const safe = v => typeof v === 'string' && /^[=@\t]|^[+-](?!\d+$)/.test(v) ? "'" + v : v;
+
+        const csvContent = '\uFEFF' + [headers, ...rows]
+          .map(row => row.map(cell => `"${String(safe(cell)).replace(/"/g, '""')}"`).join(','))
+          .join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `inquiries-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+
+        showToast('تم تصدير تقرير CSV بنجاح.', 'success');
+      } catch (err) {
+        showToast('حدث خطأ أثناء تصدير التقرير.', 'warning');
+      }
+    }
+
+    // ==================== لوحة المتصدرين ====================
+    function setBoard(view) { boardView = view; renderLeaderboard(); }
+
+    function renderLeaderboard() {
+      document.querySelectorAll('.board-btn').forEach(b => {
+        b.className = 'board-btn px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ' + (b.dataset.board === boardView ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600');
+      });
+      const sorted = state?.boards?.[boardView] ?? [];
+
+      const container = document.getElementById('leaderboardList');
+      container.innerHTML = !sorted.length ? '<p class="text-sm text-slate-500 text-center py-6">الترتيب هيظهر بعد أول استفسارات.</p>' : sorted.map((r, idx) => {
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+        return `
+          <div class="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl bg-white border border-emerald-200 flex items-center justify-center font-extrabold text-sm">
+                  ${medal}
+                </span>
+                <div>
+                  <div class="font-bold text-slate-900 text-sm">${esc(r.volunteer)}</div>
+                  <div class="text-xs text-slate-500">${r.groupName ? esc(r.groupName) + ' • ' : ''}رد على ${r.answered} من ${r.expected} استفسار</div>
+                </div>
+              </div>
+              <div class="text-left">
+                <div class="text-xs font-extrabold text-emerald-700 tabular-nums">
+                  ${r.avgMinutes !== null ? `متوسط ${showMins(r.avgMinutes)}` : 'بدون رد مسجل'}
+                </div>
+                <div class="text-[11px] text-slate-500 tabular-nums">التزام ${r.engagement}%</div>
+              </div>
+            </div>
+
+            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+              <div
+                class="h-full rounded-full bg-gradient-to-l from-emerald-500 to-teal-600 transition-all duration-500"
+                style="width: ${r.engagement}%"
+              ></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== رصد ====================
+    const rasdPage = {};
+    let RASD = null, showing = '';
+    const RCOLOR = { 'مستني موافقتك': 'bg-amber-100 text-amber-800', 'تم الإرسال': 'bg-green-100 text-green-800', 'فشل': 'bg-red-100 text-red-800', 'غير مؤكد': 'bg-red-100 text-red-800' };
+    const DEFAULT_CAPTION = 'السلام عليكم ورحمة الله 🌟\nده تقرير شهر {الشهر} لفريق {الفريق}.\nراجعوه، ولو فيه أي ملاحظة اكتبوها هنا.';
+    async function loadRasd(reset) {
+      try { RASD = await api('rasd'); } catch (err) { showToast(err.message, 'warning'); return; }
+      const p = RASD.plan;
+      // ما نكتبش فوق اللي بيتعدل دلوقتي
+      if (reset || !rasdPage.filled) {
+        rasdPage.filled = true;
+        el('rpDay').value = p?.day || '1'; el('rpTime').value = p?.time || '11:00'; el('rpWhich').value = p?.which || 'السابق'; el('rpText').value = p?.message || DEFAULT_CAPTION; el('rpAll').checked = !p || p.teams === 'الكل';
+        rasdPage.teams = new Set(p && p.teams !== 'الكل' ? p.teams : []);
+        el('rpThird').checked = !!p?.third;
+        const d = cairoDay(Date.now()).split('-').map(Number), prev = d[1] === 1 ? `${d[0] - 1}-12` : `${d[0]}-${String(d[1] - 1).padStart(2, '0')}`;
+        if (!el('rMonth').value) {
+          const M = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'], T = ['الأول', 'الثاني', 'الثالث'], n = d[0] * 12 + d[1] - 1, t = Math.floor(n / 4);
+          el('rMonth').innerHTML = `<optgroup label="شهري">${Array.from({ length: 12 }, (_, i) => n - i).map(x => `<option value="${Math.floor(x / 12)}-${String(x % 12 + 1).padStart(2, '0')}">${M[x % 12]} ${Math.floor(x / 12)}</option>`).join('')}</optgroup><optgroup label="ثلثي">${Array.from({ length: 4 }, (_, i) => t - i).map(x => `<option value="${Math.floor(x / 3)}-T${x % 3 + 1}">الثلث ${T[x % 3]} ${Math.floor(x / 3)}</option>`).join('')}</optgroup>`;
+          el('rMonth').value = RASD.reports.find(r => r.status === 'مستني موافقتك')?.month || prev;
+        }
+        renderRasdTeams();
+      }
+      el('rasdPlanNote').textContent = p?.on ? `شغالة. التوليد الجاي: ${whenFmt.format(p.next)}${p.result ? `. آخر مرة: ${p.result}` : ''}` : `مش شغالة${p?.result ? `. ${p.result}` : '. اضغط عشان تحدد اليوم والساعة والفرق'}`;
+      el('rpStop').classList.toggle('hidden', !p?.on);
+      renderReports(); renderMap();
+    }
+    function renderRasdTeams() {
+      el('rpTeams').innerHTML = el('rpAll').checked ? '' : RASD.teams.map(t => `<label class="flex items-center gap-2 text-sm text-slate-700 py-1.5"><input type="checkbox" data-id="${esc(t.id)}" ${rasdPage.teams.has(t.id) ? 'checked' : ''} onchange="rasdPage.teams[this.checked ? 'add' : 'delete'](this.dataset.id)" class="w-4 h-4 accent-emerald-600" /> ${esc(t.name)}</label>`).join('');
+    }
+    const caption = () => el('rpText').value.trim() || DEFAULT_CAPTION;
+    async function busy(btn, fn) { btn.disabled = true; try { await fn(); } catch (err) { showToast(err.message, 'warning'); } btn.disabled = false; }
+    const saveRasdPlan = btn => busy(btn, async () => {
+      const r = await api('plan', { type: 'report', repeat: 'كل شهر', day: el('rpDay').value, time: el('rpTime').value, which: el('rpWhich').value, third: el('rpThird').checked, message: caption(), teams: el('rpAll').checked ? 'الكل' : [...rasdPage.teams] });
+      showToast(`اتحفظت. التوليد الجاي ${whenFmt.format(r.next)}، ومفيش حاجة هتتبعت قبل موافقتك.`, 'success'); el('rasdPlanBox').open = false; await loadRasd(true);
+    });
+    const runRasd = btn => busy(btn, async () => {
+      const r = await api('rasdRun', { month: el('rMonth').value, teams: el('rpAll').checked ? 'الكل' : [...rasdPage.teams] });
+      showToast([r.added ? `${r.added} تقرير في التوليد` : 'مفيش تقارير جديدة تتولد', r.had && `${r.had} موجود قبل كده`, r.unmapped && `${r.unmapped} فريق محتاج ربط برصد`].filter(Boolean).join('، '), r.added ? 'success' : 'warning');
+      if (r.unmapped) el('rMapBox').open = true;
+      await loadRasd();
+    });
+    function renderReports() {
+      if (!RASD) return;
+      const order = { 'مستني موافقتك': 0, 'فشل': 1, 'غير مؤكد': 1 }, list = RASD.reports.filter(r => r.month === el('rMonth').value).sort((a, b) => (order[a.status] ?? 2) - (order[b.status] ?? 2) || a.team.localeCompare(b.team, 'ar'));
+      // تقارير جاهزة في فترة تانية ما تضيعش
+      const other = RASD.reports.find(r => r.status === 'مستني موافقتك' && r.month !== el('rMonth').value);
+      el('rOther').innerHTML = other ? `<button type="button" onclick="el('rMonth').value='${esc(other.month)}'; renderReports()" class="py-1.5 text-xs font-bold text-amber-800 hover:underline cursor-pointer">فيه تقارير ${esc(other.label)} مستنية موافقتك</button>` : '';
+      const ready = list.filter(r => r.status === 'مستني موافقتك'), making = list.filter(r => /توليد|بيتولد/.test(r.status)).length;
+      el('rApprove').classList.toggle('hidden', !ready.length); el('rApprove').classList.toggle('flex', !!ready.length);
+      el('rApproveNote').textContent = `${ready.length} تقرير جاهز ومستني موافقتك${making ? `، و${making} لسه بيتولد` : ''}`;
+      if (showing !== 'all') el('rApproveAll').textContent = ready.length === 1 ? 'موافقة وإرسال' : 'وافق على الكل وابعت';
+      const B = (r, as, label, cls = 'text-slate-500') => `<button type="button" data-id="${esc(r.id)}" data-as="${as}" onclick="reportDo(this)" class="py-2 ${cls} hover:underline cursor-pointer disabled:opacity-50">${showing === r.id + as ? 'اضغط تاني للتأكيد' : label}</button>`;
+      el('rList').innerHTML = !list.length ? '<p class="py-6 text-center text-sm text-slate-500">مفيش تقارير للفترة دي لسه.</p>' : list.map(r => `
+        <div class="py-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <div class="min-w-0 flex-1 basis-56"><div class="flex items-center gap-2"><span class="font-bold text-sm text-slate-900 truncate">${esc(r.team)}</span><span class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${RCOLOR[r.status] || 'bg-slate-100 text-slate-600'}">${esc(r.status)}</span></div>
+          <div class="text-xs text-slate-500 mt-0.5">في رصد: ${esc(r.rasd)} • ${showTime(r.at)}${r.note ? ` • ${esc(r.note)}` : ''}</div></div>
+          <div class="flex items-center gap-4 text-xs font-bold">
+            ${r.status === 'مستني موافقتك' ? B(r, 'skip', 'تجاهل') : ''}${r.status === 'في الإرسال' ? B(r, 'stop', 'إيقاف', 'text-amber-800') : ''}
+            ${['مستني موافقتك', 'فشل', 'غير مؤكد', 'متجاهل'].includes(r.status) ? B(r, 'again', 'ولّد تاني') : ''}
+            ${r.hasFile ? `<button type="button" data-id="${esc(r.id)}" onclick="viewReport(this)" class="py-2 text-emerald-700 hover:underline cursor-pointer disabled:opacity-50">راجع PDF</button>` : ''}
+            ${r.hasFile && ['مستني موافقتك', 'فشل', 'غير مؤكد'].includes(r.status) ? `<button type="button" data-id="${esc(r.id)}" data-as="approve" onclick="reportDo(this)" class="px-4 py-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer disabled:opacity-50">${showing === r.id + 'approve' ? 'اضغط تاني للإرسال' : r.status === 'مستني موافقتك' ? 'وافق وابعت' : 'ابعت تاني'}</button>` : ''}
+          </div>
+        </div>`).join('');
+    }
+    // الإرسال لناس حقيقية، والتجاهل بيمسح الملف: ضغطتين
+    const reportDo = btn => {
+      const { id, as } = btn.dataset;
+      if (as !== 'stop' && showing !== id + as) { showing = id + as; return renderReports(); }
+      showing = '';
+      return busy(btn, async () => { await api('rasdDo', { ids: [id], as, message: caption() }); showToast({ approve: 'اتوافق عليه، والجهاز هيبعته.', again: 'رجع للتوليد.', skip: 'اتلغى التقرير.', stop: 'وقف ورجع للموافقة.' }[as], 'success'); await loadRasd(); refreshData(); });
+    };
+    const approveAll = btn => {
+      const ids = RASD.reports.filter(r => r.month === el('rMonth').value && r.status === 'مستني موافقتك').map(r => r.id);
+      if (showing !== 'all') { showing = 'all'; btn.textContent = `اضغط تاني لإرسال ${ids.length} تقرير، كل واحد لفريقه`; return; }
+      showing = '';
+      return busy(btn, async () => { const r = await api('rasdDo', { ids, as: 'approve', message: caption() }); showToast(`${r.total} تقرير في الإرسال. تقدر تقفل الصفحة.`, 'success'); await loadRasd(); refreshData(); });
+    };
+    const viewReport = btn => busy(btn, async () => {
+      const f = await api('rasdFile', { id: btn.dataset.id });
+      const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(f.data), c => c.charCodeAt(0))], { type: f.mime })), a = document.createElement('a');
+      a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      showToast('التقرير نزل عندك. افتحه وراجعه.', 'success');
+    });
+    function renderMap() {
+      const miss = RASD.teams.filter(t => !t.rasd).length, names = RASD.names;
+      el('rMapNote').textContent = !names.length ? (RASD.namesError ? `تعذر جلب الأسماء: ${RASD.namesError}` : 'مستني الجهاز يجيب الأسماء من رصد') : miss ? `${miss} فريق محتاج تختار اسمه` : 'كل الفرق مربوطة';
+      el('rMapNote').className = `block text-xs mt-1 ${miss || !names.length ? 'text-amber-800 font-bold' : 'text-slate-600'}`;
+      if (el('rMap').contains(document.activeElement)) return;
+      el('rMap').innerHTML = !names.length ? '' : [...RASD.teams].sort((a, b) => !!a.rasd - !!b.rasd).map(t => `<label class="py-2.5 flex items-center justify-between gap-3 text-sm font-semibold text-slate-800"><span class="min-w-0 truncate">${esc(t.name)}</span><select data-id="${esc(t.id)}" onchange="mapTeam(this)" class="w-1/2 max-w-xs rounded-lg border ${t.rasd ? 'border-slate-200' : 'border-amber-500'} bg-slate-50 px-2 py-2 text-base sm:text-sm outline-none"><option value="">اختار الاسم في رصد</option>${names.map(n => `<option value="${esc(n)}" ${n === t.rasd ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`).join('');
+    }
+    const mapTeam = sel => { sel.blur(); return busy(sel, async () => { await api('rasdMap', { groupId: sel.dataset.id, name: sel.value }); await loadRasd(); }); };
+    const reloadNames = btn => busy(btn, async () => { await api('rasdRun', { names: true }); showToast('الجهاز هيجيب الأسماء خلال دقيقة أو اتنين.', 'success'); });
+
+    function openRasd(page, keep) {
+      const send = page === 'send';
+      el('rasdSend').classList.toggle('hidden', !send); el('rasdBox').classList.toggle('hidden', send); el('rasdLink').classList.toggle('hidden', send);
+      if (send) { rasdPage.view = page; document.querySelectorAll('.rasd-btn').forEach(b => { b.className = 'rasd-btn px-3 sm:px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ' + (b.dataset.rasd === page ? 'bg-emerald-600 text-white' : 'text-slate-600'); }); loadRasd(); return; }
+      if (keep && rasdPage.view === page && rasdPage.open === page) return;
+      const base = state?.settings?.rasd, box = document.getElementById('rasdBox');
+      document.querySelectorAll('.rasd-btn').forEach(b => { b.className = 'rasd-btn px-3 sm:px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ' + (b.dataset.rasd === page ? 'bg-emerald-600 text-white' : 'text-slate-600'); });
+      if (!base) { box.innerHTML = `<p class="p-10 text-center text-sm text-slate-500">${state ? 'لينك رصد مش مكتوب في تاب الإعدادات.' : 'جاري التحميل...'}</p>`; return; }
+      const url = base + (page ? '?page=' + page : '');
+      rasdPage.open = rasdPage.view = page;
+      document.getElementById('rasdLink').href = url;
+      box.innerHTML = `<iframe src="${esc(url)}" title="رصد" class="w-full h-full border-0" allow="web-share"></iframe>`;
+    }
+
+    // ==================== الملفات ====================
+    let FILES = null, fileKind = '', removing = '';
+    async function loadFiles() {
+      if (!FILES) document.getElementById('filesList').innerHTML = '<p class="py-8 text-center text-sm text-slate-500">جاري التحميل...</p>';
+      try { FILES = (await api('files')).files.reverse(); } catch (err) { FILES = FILES || []; showToast(err.message, 'warning'); }
+      renderFiles();
+    }
+    function renderFiles() {
+      const kinds = ['', 'محاضر اجتماعات', 'أدلة (Manual)', 'مستندات'], q = document.getElementById('fileSearch').value.trim().toLowerCase();
+      document.getElementById('fileKinds').innerHTML = kinds.map((k, i) => `<button type="button" onclick="setFileKind(${i})" class="px-3 py-2 rounded-lg text-xs font-bold cursor-pointer ${k === fileKind ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${k || 'الكل'}</button>`).join('');
+      const list = (FILES || []).filter(f => (!fileKind || f.kind === fileKind) && (f.title + ' ' + f.name).toLowerCase().includes(q));
+      document.getElementById('filesList').innerHTML = !list.length ? `<p class="py-8 text-center text-sm text-slate-500">${FILES?.length ? 'مفيش ملفات مطابقة.' : 'لسه مفيش ملفات.'}</p>` : list.map(f => `
+        <div class="py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0 flex-1 basis-56">
+            <div class="font-bold text-sm text-slate-900">${esc(f.title)}${f.private ? ' <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">للإدارة فقط</span>' : ''}</div>
+            <div class="text-xs text-slate-500 mt-0.5">${esc(f.kind)}${f.date ? ` • ${esc(f.date)}` : ''} • ${f.link ? 'لينك' : f.kb < 1024 ? `${f.kb} KB` : `${Math.round(f.kb / 102.4) / 10} MB`} • ${esc(f.by)}</div>
+          </div>
+          <div class="flex items-center gap-4 text-xs font-bold">
+            ${f.canDelete ? `<button type="button" data-id="${esc(f.id)}" onclick="removeFile(this)" class="py-2 text-slate-500 hover:text-amber-800 cursor-pointer">${removing === f.id ? 'اضغط تاني للمسح' : 'مسح'}</button>` : ''}
+            ${f.link ? `<a href="${esc(f.link)}" target="_blank" rel="noopener" class="px-4 py-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100">فتح</a>` : `<button type="button" data-id="${esc(f.id)}" onclick="downloadFile(this)" class="px-4 py-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer disabled:opacity-50">تنزيل</button>`}
+          </div>
+        </div>`).join('');
+    }
+    function setFileKind(i) { fileKind = ['', 'محاضر اجتماعات', 'أدلة (Manual)', 'مستندات'][i]; renderFiles(); }
+    async function uploadFile(e) {
+      e.preventDefault();
+      const $ = id => document.getElementById(id), file = $('fileInput').files[0], link = $('fileLink').value.trim(), btn = $('fileSave');
+      if (!file && !link) return showToast('اختار ملف أو اكتب لينك.', 'warning');
+      if (file && link) return showToast('اختار ملف أو لينك، مش الاتنين.', 'warning');
+      if (file && file.size > 15 * 1024 * 1024) return showToast('الملف أكبر من 15 ميجا. ارفعه على Drive وضيف اللينك.', 'warning');
+      btn.disabled = true; btn.textContent = 'جاري الحفظ...';
+      try {
+        const data = file && await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = () => no(new Error('تعذر قراءة الملف.')); r.readAsDataURL(file); });
+        await api('upload', { title: $('fileTitle').value, kind: $('fileKind').value, date: $('fileDate').value, private: $('filePrivate').checked, link, ...(file ? { name: file.name, mime: file.type, data } : {}) });
+        $('fileForm').reset(); $('uploadBox').open = false;
+        showToast('اتحفظ في الملفات.', 'success');
+        await loadFiles();
+      } catch (err) { showToast(err.message, 'warning'); }
+      btn.disabled = false; btn.textContent = 'حفظ';
+    }
+    async function downloadFile(btn) {
+      btn.disabled = true; btn.textContent = 'جاري التنزيل...';
+      try {
+        const f = await api('download', { id: btn.dataset.id });
+        const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(f.data), c => c.charCodeAt(0))], { type: f.mime })), a = document.createElement('a');
+        a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (err) { showToast(err.message, 'warning'); }
+      btn.disabled = false; btn.textContent = 'تنزيل';
+    }
+    async function removeFile(btn) {
+      const id = btn.dataset.id;
+      if (removing !== id) { removing = id; return renderFiles(); }
+      removing = ''; btn.disabled = true;
+      try { await api('removeFile', { id }); showToast('اتمسح.', 'success'); } catch (err) { showToast(err.message, 'warning'); }
+      await loadFiles();
+    }
+
+    // ==================== Toast Notifications ====================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const styles = {
+        success: 'bg-emerald-800 text-white border-emerald-600',
+        warning: 'bg-amber-700 text-white border-amber-500',
+        info: 'bg-slate-900 text-white border-slate-700'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs font-bold transition-all ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 250);
+      }, 3200);
+    }
+
+    function renderAllDataViews() {
+      renderLiveFeed();
+      renderReportsTable();
+      renderLeaderboard();
+    }
+
+    // ==================== التهيئة الأولية ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.nav-btn, .mobile-nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      const monthDays = Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">يوم ${i + 1}</option>`).join('');
+      el('schWeek').innerHTML = DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join(''); el('schMonth').innerHTML = monthDays; el('rpDay').innerHTML = monthDays;
+      setSendMode(false);
+      renderGroupsCheckboxes();
+      updateDelayLabel();
+      updatePreview();
+      setLiveStatusFilter('all');
+      renderReportsTable();
+      renderLeaderboard();
+      switchTab('broadcast');
+      applyTemplate('sheet', true);
+      startApp();
+      refreshData();
+    });
+  </script>
+  <!-- صور اللوجو -->
+  <script>
+    document.querySelectorAll('[data-logo]').forEach(i => { i.src = 'data:image/png;base64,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'; });
+    document.querySelectorAll('[data-mark]').forEach(i => { i.src = 'data:image/png;base64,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'; });
+  </script>
+</body>
+</html>
