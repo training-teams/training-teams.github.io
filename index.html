@@ -1,6 +1,19 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+  <script>
+    // قبل ما الصفحة تترسم، عشان ما تنورش وتطفي
+    function applyTheme() {
+      var t = ''; try { t = localStorage.getItem('theme') || ''; } catch (e) { /* التخزين مقفول */ }
+      if (window.themeNow !== undefined) t = window.themeNow;
+      var dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.classList.toggle('dark', dark);
+      var m = document.querySelector('meta[name=theme-color]'); if (m) m.content = dark ? '#16212e' : '#ffffff';
+      return t || 'light';
+    }
+    applyTheme();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  </script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>إدارة التدريب</title>
@@ -61,6 +74,70 @@
     .pulse-dot {
       animation: pulseDot 1.8s infinite ease-in-out;
     }
+
+    /* ==================== الوضع الداكن ==================== */
+    html.dark { color-scheme: dark; background: #0e1620; }
+    html.dark body { background-color: #0e1620; color: #e1e9f1; }
+    :where(html.dark) :where(input, textarea, select) { background-color: #1b2836; color: #eef3f8; }
+    html.dark ::-webkit-scrollbar-track { background: #0e1620; }
+    html.dark ::-webkit-scrollbar-thumb { background: #33475d; }
+    html.dark [data-logo], html.dark [data-mark] { background: #fff; border-radius: 12px; padding: 4px; }
+    html.dark .wa-bg { background-color: #0c141c; background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 0); }
+    html.dark .me-bubble { background-color: #10402d; }
+    html.dark .shadow-md { box-shadow: none; }
+    html.dark .accent-emerald-600 { accent-color:#4790c8; }
+    html.dark .bg-green-50 { background-color:#12301f; }
+    html.dark .bg-white { background-color:#16212e; }
+    html.dark .bg-white\/80 { background-color:#16212ecc; }
+    html.dark .bg-white\/95 { background-color:#16212ef2; }
+    html.dark .bg-green-100 { background-color:#163a25; }
+    html.dark .bg-emerald-50, html.dark .bg-emerald-50\/60, html.dark .bg-emerald-50\/80, html.dark .bg-teal-50 { background-color:#17304a; }
+    html.dark .bg-emerald-600, html.dark .bg-emerald-800, html.dark .bg-teal-600 { background-color:#1769ad; }
+    html.dark .bg-slate-50, html.dark .bg-slate-50\/70 { background-color:#1b2836; }
+    html.dark .bg-emerald-700 { background-color:#1d78c2; }
+    html.dark .bg-slate-100 { background-color:#223244; }
+    html.dark .bg-slate-200, html.dark .bg-slate-900 { background-color:#2c3f54; }
+    html.dark .bg-amber-50 { background-color:#33270f; }
+    html.dark .bg-amber-100 { background-color:#3d2e10; }
+    html.dark .bg-red-100 { background-color:#43191c; }
+    html.dark .bg-slate-900\/50 { background-color:rgba(0,0,0,.65); }
+    html.dark .border-green-100, html.dark .border-green-200 { border-color:#1f5133; }
+    html.dark .border-slate-100, html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color:#243446; }
+    html.dark .border-emerald-50 { border-color:#24384d; }
+    html.dark .border-emerald-100 { border-color:#263b51; }
+    html.dark .border-emerald-200, html.dark .border-emerald-200\/80, html.dark .border-teal-200 { border-color:#2f5478; }
+    html.dark .border-slate-200 { border-color:#33475d; }
+    html.dark .border-emerald-300 { border-color:#3b6a96; }
+    html.dark .border-slate-300 { border-color:#3d546c; }
+    html.dark .border-emerald-600 { border-color:#4790c8; }
+    html.dark .border-amber-200 { border-color:#6b4e16; }
+    html.dark .border-red-200 { border-color:#7f2d30; }
+    html.dark .text-slate-300 { color:#4d6075; }
+    html.dark .text-emerald-600 { color:#7fbdf0; }
+    html.dark .text-slate-400 { color:#8597a9; }
+    html.dark .text-green-800 { color:#86efac; }
+    html.dark .text-emerald-700, html.dark .text-teal-700 { color:#8ac4f3; }
+    html.dark .text-slate-500 { color:#9aabbc; }
+    html.dark .text-emerald-800 { color:#a3d1f6; }
+    html.dark .text-green-900 { color:#a7f3c0; }
+    html.dark .text-slate-600 { color:#afbdcb; }
+    html.dark .text-slate-700 { color:#c9d5e1; }
+    html.dark .text-slate-800 { color:#e1e9f1; }
+    html.dark .text-slate-900 { color:#eef3f8; }
+    html.dark .text-amber-800 { color:#fbbf6b; }
+    html.dark .text-red-800 { color:#fca5a5; }
+    html.dark .text-amber-900 { color:#fcd08f; }
+    html.dark .focus\:bg-white:focus { background-color:#16212e; }
+    html.dark .hover\:bg-emerald-50:hover, html.dark .hover\:bg-emerald-50\/40:hover { background-color:#17304a; }
+    html.dark .hover\:bg-emerald-800:hover { background-color:#1769ad; }
+    html.dark .hover\:bg-emerald-100:hover, html.dark .hover\:bg-teal-100:hover { background-color:#1d3b5a; }
+    html.dark .hover\:bg-emerald-700:hover { background-color:#1d78c2; }
+    html.dark .hover\:bg-slate-100:hover { background-color:#223244; }
+    html.dark .hover\:bg-slate-200:hover { background-color:#2c3f54; }
+    html.dark .hover\:bg-amber-100:hover { background-color:#3d2e10; }
+    html.dark .focus\:border-emerald-500:focus, html.dark .hover\:border-emerald-400:hover { border-color:#4790c8; }
+    html.dark .hover\:text-emerald-800:hover { color:#a3d1f6; }
+    html.dark .hover\:text-amber-800:hover { color:#fbbf6b; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col pb-20 lg:pb-0">
@@ -84,8 +161,8 @@
 
   <!-- الإشعارات والتطبيق والأجهزة -->
   <div id="appBox" class="hidden fixed inset-0 z-40 bg-slate-900/50 flex items-end sm:items-center justify-center sm:p-4" onclick="if (event.target === this) closeApp()">
-    <div role="dialog" aria-label="الإشعارات والتطبيق" class="bg-white rounded-t-2xl sm:rounded-2xl shadow-lg w-full max-w-md max-h-[88dvh] overflow-y-auto">
-      <div class="flex items-center justify-between p-4 border-b border-slate-100"><h3 class="font-bold text-slate-900 text-base">الإشعارات والتطبيق</h3><button type="button" onclick="closeApp()" aria-label="إغلاق" class="w-10 h-10 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">✕</button></div>
+    <div role="dialog" aria-label="الإعدادات" class="bg-white rounded-t-2xl sm:rounded-2xl shadow-lg w-full max-w-md max-h-[88dvh] overflow-y-auto">
+      <div class="flex items-center justify-between p-4 border-b border-slate-100"><h3 class="font-bold text-slate-900 text-base">الإعدادات والإشعارات</h3><button type="button" onclick="closeApp()" aria-label="إغلاق" class="w-10 h-10 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer">✕</button></div>
       <div class="p-4 space-y-5">
         <section class="space-y-3">
           <p id="pushNote" class="text-sm text-slate-700 leading-relaxed"></p>
@@ -95,6 +172,14 @@
           <div class="flex flex-wrap gap-3">
             <button id="pushBtn" type="button" onclick="togglePush(this)" class="hidden px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm cursor-pointer disabled:opacity-50"></button>
             <button id="installBtn" type="button" onclick="installApp()" class="hidden px-5 py-3 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold text-sm cursor-pointer">تثبيت على الشاشة الرئيسية</button>
+          </div>
+        </section>
+        <section class="border-t border-slate-100 pt-4">
+          <h4 class="font-bold text-slate-900 text-sm mb-2">شكل الشاشة</h4>
+          <div class="grid grid-cols-3 rounded-xl bg-slate-100 p-1">
+            <button type="button" data-theme="light" onclick="setTheme('light')" class="theme-btn">فاتح</button>
+            <button type="button" data-theme="dark" onclick="setTheme('dark')" class="theme-btn">داكن</button>
+            <button type="button" data-theme="auto" onclick="setTheme('auto')" class="theme-btn">زي الجهاز</button>
           </div>
         </section>
         <section id="devicesBox" class="hidden border-t border-slate-100 pt-4"><h4 class="font-bold text-slate-900 text-sm mb-1">أجهزة الإرسال</h4><div id="devicesList" class="divide-y divide-slate-100"></div></section>
@@ -212,6 +297,9 @@
               تحديث الآن
             </button>
 
+            <button type="button" onclick="setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')" aria-label="تبديل الوضع الداكن" title="فاتح / داكن" class="hidden sm:inline-flex w-10 h-10 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.4 15.4A9 9 0 018.6 3.6 9 9 0 1020.4 15.4z" /></svg>
+            </button>
             <button id="appBtn" type="button" onclick="openApp()" aria-label="الإشعارات والتطبيق" class="relative w-10 h-10 shrink-0 inline-flex items-center justify-center rounded-xl bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 cursor-pointer">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 11-6 0" /></svg>
               <span id="appDot" class="hidden absolute top-1.5 left-1.5 w-2 h-2 rounded-full bg-amber-500"></span>
@@ -1103,6 +1191,11 @@
       const list = state?.devices ?? []; el('devicesBox').classList.toggle('hidden', !list.length);
       el('devicesList').innerHTML = list.map(d => `<div class="py-2.5 flex items-center justify-between gap-3 text-sm"><span class="min-w-0 truncate font-semibold text-slate-800" dir="auto">${esc(d.name)}</span><span class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold ${d.on ? d.active ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-700' : 'bg-amber-100 text-amber-800'}">${d.on ? d.active ? 'شغال وبيبعت' : 'احتياطي جاهز' : d.status === 'qr' ? 'محتاج مسح QR' : `مقفول من ${showTime(d.at)}`}</span></div>`).join('');
     }
+    function setTheme(t) { window.themeNow = t; try { localStorage.setItem('theme', t); } catch (e) { /* التخزين مقفول */ } renderTheme(); }
+    function renderTheme() {
+      const t = applyTheme();
+      document.querySelectorAll('.theme-btn').forEach(b => { b.className = 'theme-btn py-2.5 rounded-lg text-xs font-bold transition cursor-pointer ' + (b.dataset.theme === t ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'); b.setAttribute('aria-pressed', b.dataset.theme === t); });
+    }
     function openApp() { el('appBox').classList.remove('hidden'); store('appSeen', '1'); renderApp(); }
     function closeApp() { el('appBox').classList.add('hidden'); }
     addEventListener('keydown', e => { if (e.key === 'Escape') closeApp(); });
@@ -1190,7 +1283,7 @@
         renderChat(); renderChatList();
       } catch (err) { showToast(err.message, 'warning'); }
     }
-    const bubble = (side, name, text, foot, extra = '', after = '') => `<div class="${side === 'me' ? 'self-start bg-[#d9fdd3]' : side === 'resp' ? 'self-start bg-white border border-emerald-200' : 'self-end bg-white'} max-w-[88%] rounded-2xl px-3 py-2 shadow-sm">${name}${extra}<p class="text-sm text-slate-800 whitespace-pre-line break-words leading-relaxed">${esc(text).replace(/\*([^*\n]+)\*/g, '<b>$1</b>')}</p>${after}<div class="flex flex-wrap items-center justify-end gap-x-3 text-[11px] text-slate-500 mt-1">${foot}</div></div>`;
+    const bubble = (side, name, text, foot, extra = '', after = '') => `<div class="${side === 'me' ? 'self-start me-bubble bg-[#d9fdd3]' : side === 'resp' ? 'self-start bg-white border border-emerald-200' : 'self-end bg-white'} max-w-[88%] rounded-2xl px-3 py-2 shadow-sm">${name}${extra}<p class="text-sm text-slate-800 whitespace-pre-line break-words leading-relaxed">${esc(text).replace(/\*([^*\n]+)\*/g, '<b>$1</b>')}</p>${after}<div class="flex flex-wrap items-center justify-end gap-x-3 text-[11px] text-slate-500 mt-1">${foot}</div></div>`;
     function renderChat() {
       const body = document.getElementById('chatBody');
       if (body.dataset.id === chatId && [...body.querySelectorAll('audio, video')].some(x => !x.paused)) return; // ما نقطعش التسجيل وهو شغال
@@ -1581,6 +1674,7 @@
       renderLeaderboard();
       switchTab('broadcast');
       applyTemplate('sheet', true);
+      renderTheme();
       startApp();
       refreshData();
     });
